@@ -1,0 +1,37 @@
+package com.olusegunlight.wallet.user.controller;
+
+import com.olusegunlight.wallet.config.SecurityConfig;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+
+@WebMvcTest(AdminController.class)
+@Import(SecurityConfig.class)
+class AdminControllerTest {
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @Test
+    void anonymousIs401() {
+        assertThat(mvc.get().uri("/api/v1/admin/ping")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void aCustomerIs403() {
+        assertThat(mvc.get().uri("/api/v1/admin/ping").with(httpBasic("ada", "ada-password")))
+                .hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void anAdminIs200() {
+        assertThat(mvc.get().uri("/api/v1/admin/ping").with(httpBasic("ops", "ops-password")))
+                .hasStatusOk();
+    }
+}

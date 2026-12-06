@@ -23,6 +23,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                                 .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults());
         return http.build();
@@ -39,8 +40,10 @@ public class SecurityConfig {
                 User.withUsername("ada")
                         .password(passwordEncoder.encode("ada-password"))
                         .roles("USER")
+                        .build(),
+                User.withUsername("ops")
+                        .password(passwordEncoder.encode("ops-password"))
+                        .roles("ADMIN")
                         .build());
     }
-
-
 }
