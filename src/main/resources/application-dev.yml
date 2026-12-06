@@ -1,0 +1,9 @@
+logging:
+  level:
+    com.olusegunlight.wallet: DEBUG
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5435/wallet
+    username: wallet
+    password: wallet
