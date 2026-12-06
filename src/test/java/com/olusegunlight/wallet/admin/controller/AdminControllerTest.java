@@ -1,4 +1,4 @@
-package com.olusegunlight.wallet.user.controller;
+package com.olusegunlight.wallet.admin.controller;
 
 import com.olusegunlight.wallet.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
