@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @WebMvcTest(MeController.class)
 @Import(SecurityConfig.class)
@@ -26,17 +27,17 @@ class MeControllerTest {
     }
 
     @Test
-    void aWrongPasswordIs401() {
-        assertThat(mvc.get().uri("/api/v1/me").with(httpBasic("ada", "wrong")))
+    void anUnknownUserIs401() {
+        assertThat(mvc.get().uri("/api/v1/me").with(httpBasic("nobody@example.com", "wrong")))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
-    void theRightPasswordReturnsWhoYouAre() {
-        assertThat(mvc.get().uri("/api/v1/me").with(httpBasic("ada", "ada-password")))
+    void aSignedInUserSeesWhoTheyAre() {
+        assertThat(mvc.get().uri("/api/v1/me").with(user("ada@example.com").roles("CUSTOMER")))
                 .hasStatusOk()
                 .bodyJson()
-                .hasPathSatisfying("$.username", v -> v.assertThat().isEqualTo("ada"))
-                .hasPathSatisfying("$.authorities[0]", v -> v.assertThat().isEqualTo("ROLE_USER"));
+                .hasPathSatisfying("$.username", v -> v.assertThat().isEqualTo("ada@example.com"))
+                .hasPathSatisfying("$.authorities[0]", v -> v.assertThat().isEqualTo("ROLE_CUSTOMER"));
     }
 }

@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @WebMvcTest(AdminController.class)
 @Import(SecurityConfig.class)
@@ -25,13 +25,13 @@ class AdminControllerTest {
 
     @Test
     void aCustomerIs403() {
-        assertThat(mvc.get().uri("/api/v1/admin/ping").with(httpBasic("ada", "ada-password")))
+        assertThat(mvc.get().uri("/api/v1/admin/ping").with(user("ada@example.com").roles("CUSTOMER")))
                 .hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void anAdminIs200() {
-        assertThat(mvc.get().uri("/api/v1/admin/ping").with(httpBasic("ops", "ops-password")))
+        assertThat(mvc.get().uri("/api/v1/admin/ping").with(user("ops@example.com").roles("ADMIN")))
                 .hasStatusOk();
     }
 }
