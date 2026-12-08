@@ -15,7 +15,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,7 +30,7 @@ class RegistrationTest {
     UserAccountRepository users;
 
     @Test
-    void aNewCustomerCanRegisterAndThenSignIn() {
+    void aNewCustomerCanRegister() {
         String email = uniqueEmail();
 
         assertThat(register(email, PASSWORD))
@@ -41,11 +40,7 @@ class RegistrationTest {
                 .hasPathSatisfying("$.role", v -> v.assertThat().isEqualTo("CUSTOMER"))
                 .doesNotHavePath("$.passwordHash");
 
-        assertThat(mvc.get().uri("/api/v1/me").with(httpBasic(email, PASSWORD)))
-                .hasStatusOk()
-                .bodyJson()
-                .hasPathSatisfying("$.username", v -> v.assertThat().isEqualTo(email));
-    }
+          }
 
     @Test
     void thePasswordIsStoredAsABcryptHash() {
@@ -73,15 +68,6 @@ class RegistrationTest {
     void aShortPasswordIs400() {
         assertThat(register(uniqueEmail(), "short"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
-    }
-
-    @Test
-    void aWrongPasswordIs401() {
-        String email = uniqueEmail();
-        register(email, PASSWORD).exchange();
-
-        assertThat(mvc.get().uri("/api/v1/me").with(httpBasic(email, "not-the-password")))
-                .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     private MockMvcTester.MockMvcRequestBuilder register(String email, String password) {

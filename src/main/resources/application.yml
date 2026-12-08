@@ -13,3 +13,8 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+
+wallet:
+  jwt:
+    issuer: wallet-service
+    access-token-ttl: 15m

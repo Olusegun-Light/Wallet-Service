@@ -10,6 +10,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @WebMvcTest(AdminController.class)
 @Import(SecurityConfig.class)
@@ -17,6 +19,9 @@ class AdminControllerTest {
 
     @Autowired
     MockMvcTester mvc;
+
+    @MockitoBean
+    JwtDecoder jwtDecoder;
 
     @Test
     void anonymousIs401() {
