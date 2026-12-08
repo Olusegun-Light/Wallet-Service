@@ -39,14 +39,14 @@ public class JwtConfig {
 
     @Bean
     JwtDecoder jwtDecoder() {
-        NimbusJwtDecoder docoder = NimbusJwtDecoder
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
                 .withSecretKey(key)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
 
-        docoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
 
-        return docoder;
+        return decoder;
     }
 
     @Bean

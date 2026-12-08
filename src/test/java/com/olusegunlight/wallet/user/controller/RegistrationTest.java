@@ -39,8 +39,7 @@ class RegistrationTest {
                 .hasPathSatisfying("$.email", v -> v.assertThat().isEqualTo(email))
                 .hasPathSatisfying("$.role", v -> v.assertThat().isEqualTo("CUSTOMER"))
                 .doesNotHavePath("$.passwordHash");
-
-          }
+    }
 
     @Test
     void thePasswordIsStoredAsABcryptHash() {
