@@ -1,4 +1,5 @@
 package com.olusegunlight.wallet.admin.seed;
+
 import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;

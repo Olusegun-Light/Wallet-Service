@@ -1,6 +1,5 @@
-package com.olusegunlight.wallet.user;
+package com.olusegunlight.wallet;
 
-import com.olusegunlight.wallet.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;

@@ -69,6 +69,4 @@ public class UserAccount {
     public Instant getCreatedAt() {
         return createdAt;
     }
-
-
 }

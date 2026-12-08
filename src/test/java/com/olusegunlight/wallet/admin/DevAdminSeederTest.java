@@ -14,7 +14,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-public class DevAdminSeederTest {
+class DevAdminSeederTest {
     @Autowired
     MockMvcTester mvc;
 

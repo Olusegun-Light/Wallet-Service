@@ -1,4 +1,4 @@
-package com.olusegunlight.wallet.common;
+package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
 import org.springframework.http.HttpStatus;
