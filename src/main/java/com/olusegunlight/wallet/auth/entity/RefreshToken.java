@@ -10,8 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import org.springframework.web.bind.annotation.GetMapping;
 
 import java.time.Instant;
 import java.util.UUID;
