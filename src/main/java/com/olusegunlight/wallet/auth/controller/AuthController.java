@@ -1,13 +1,10 @@
 package com.olusegunlight.wallet.auth.controller;
 
 import com.olusegunlight.wallet.auth.dto.LoginRequest;
+import com.olusegunlight.wallet.auth.dto.RefreshRequest;
 import com.olusegunlight.wallet.auth.dto.TokenResponse;
-import com.olusegunlight.wallet.auth.service.TokenService;
-import com.olusegunlight.wallet.auth.service.TokenService.AccessToken;
+import com.olusegunlight.wallet.auth.service.AuthService;
 import jakarta.validation.Valid;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,19 +14,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
-    private final AuthenticationManager authenticationManager;
-    private final TokenService tokenService;
+    private final AuthService authService;
 
-    public AuthController(AuthenticationManager authenticationManager, TokenService tokenService) {
-        this.authenticationManager = authenticationManager;
-        this.tokenService = tokenService;
+    public AuthController(AuthService authService) {
+        this.authService = authService;
     }
 
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
-        AccessToken token = tokenService.issue(authentication);
+        return authService.login(request.email(), request.password());
+    }
 
-        return new TokenResponse(token.value(), "Bearer", token.expiresInSeconds());
+    @PostMapping("/refresh")
+    public TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return authService.refresh(request.refreshToken());
     }
 }
