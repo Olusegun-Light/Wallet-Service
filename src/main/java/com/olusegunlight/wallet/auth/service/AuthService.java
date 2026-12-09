@@ -40,6 +40,10 @@ public class AuthService {
         return tokensFor(authentication, rotation.refreshToken());
     }
 
+    public void logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
+    }
+
     private TokenResponse tokensFor(Authentication authentication, String refreshToken) {
         AccessToken accessToken = tokenService.issue(authentication);
         return new TokenResponse(accessToken.value(), "Bearer", accessToken.expiresInSeconds(), refreshToken);

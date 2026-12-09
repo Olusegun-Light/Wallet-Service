@@ -93,6 +93,19 @@ class RefreshTokenTest {
         assertThat(stored.getFirst()).hasSize(64).isNotEqualTo(token);
     }
 
+    @Test
+    void afterLogoutTheRefreshTokenNoLongerWorks() {
+        String token = loginForRefreshToken(registeredCustomer());
+
+        assertThat(logout(token)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(refresh(token)).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void loggingOutWithAnUnknownTokenStillReturns204() {
+        assertThat(logout("not-a-real-token")).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
     private String registeredCustomer() {
         String email = "user-" + UUID.randomUUID() + "@example.com";
         mvc.post().uri("/api/v1/users")
@@ -114,6 +127,14 @@ class RefreshTokenTest {
 
     private MockMvcTester.MockMvcRequestBuilder refresh(String refreshToken) {
         return mvc.post().uri("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"refreshToken": "%s"}
+                        """.formatted(refreshToken));
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder logout(String refreshToken) {
+        return mvc.post().uri("/api/v1/auth/logout")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"refreshToken": "%s"}

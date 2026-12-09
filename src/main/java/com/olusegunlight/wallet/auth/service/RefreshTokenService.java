@@ -60,6 +60,12 @@ public class RefreshTokenService {
         return new Rotation(user.getEmail(), create(user, current.getFamilyId(), now));
     }
 
+    @Transactional
+    public void revoke(String rawToken) {
+        tokens.findByTokenHash(hash(rawToken))
+                .ifPresent(token -> tokens.revokeFamily(token.getFamilyId(), Instant.now()));
+    }
+
     private String create(UserAccount user, UUID familyId, Instant now) {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
