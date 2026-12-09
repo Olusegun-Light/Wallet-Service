@@ -75,7 +75,9 @@ class AuthTest {
         String tampered = token.substring(0, token.length() - 4) + "AAAA";
 
         assertThat(mvc.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, bearer(tampered)))
-                .hasStatus(HttpStatus.UNAUTHORIZED);
+                .hasStatus(HttpStatus.UNAUTHORIZED)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_TOKEN"));
     }
 
     @Test
@@ -92,7 +94,9 @@ class AuthTest {
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 
         assertThat(mvc.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, bearer(expired)))
-                .hasStatus(HttpStatus.UNAUTHORIZED);
+                .hasStatus(HttpStatus.UNAUTHORIZED)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_TOKEN"));
     }
 
     @Test
@@ -100,7 +104,9 @@ class AuthTest {
         String token = tokenFor(registeredCustomer());
 
         assertThat(mvc.get().uri("/api/v1/admin/ping").header(HttpHeaders.AUTHORIZATION, bearer(token)))
-                .hasStatus(HttpStatus.FORBIDDEN);
+                .hasStatus(HttpStatus.FORBIDDEN)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("ACCESS_DENIED"));
     }
 
     private String registeredCustomer() {
