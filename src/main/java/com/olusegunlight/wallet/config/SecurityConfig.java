@@ -1,6 +1,5 @@
 package com.olusegunlight.wallet.config;
 
-
 import com.olusegunlight.wallet.common.security.ProblemDetailAccessDeniedHandler;
 import com.olusegunlight.wallet.common.security.ProblemDetailAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;

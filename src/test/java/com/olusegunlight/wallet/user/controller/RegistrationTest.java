@@ -66,7 +66,11 @@ class RegistrationTest {
     @Test
     void aShortPasswordIs400() {
         assertThat(register(uniqueEmail(), "short"))
-                .hasStatus(HttpStatus.BAD_REQUEST);
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("VALIDATION_FAILED"))
+                .hasPathSatisfying("$.errors[0].field", v -> v.assertThat().isEqualTo("password"))
+                .hasPathSatisfying("$.errors[0].message", v -> v.assertThat().asString().isNotBlank());
     }
 
     private MockMvcTester.MockMvcRequestBuilder register(String email, String password) {

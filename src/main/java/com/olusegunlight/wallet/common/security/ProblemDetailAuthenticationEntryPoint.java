@@ -25,7 +25,9 @@ public class ProblemDetailAuthenticationEntryPoint implements AuthenticationEntr
     }
 
     @Override
-    public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException exception) throws IOException {
+    public void commence(HttpServletRequest request, HttpServletResponse response,
+                         AuthenticationException exception)
+            throws IOException {
         bearer.commence(request, response, exception);
 
         ProblemDetail problem;
