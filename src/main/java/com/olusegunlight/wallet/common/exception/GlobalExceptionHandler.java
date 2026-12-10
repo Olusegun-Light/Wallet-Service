@@ -1,6 +1,7 @@
 package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
+import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
 import com.olusegunlight.wallet.user.service.UserNotFoundException;
 import org.springframework.http.HttpHeaders;
@@ -33,6 +34,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         problem.setTitle("User Not Found");
         problem.setProperty("code", "USER_NOT_FOUND");
+        return problem;
+    }
+
+    @ExceptionHandler(CannotChangeOwnRoleException.class)
+    ProblemDetail handleCannotChangeOwnRole(CannotChangeOwnRoleException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("CannotChangeOwnRole");
+        problem.setProperty("code", "CANNOT_CHANGE_OWN_ROLE");
         return problem;
     }
 

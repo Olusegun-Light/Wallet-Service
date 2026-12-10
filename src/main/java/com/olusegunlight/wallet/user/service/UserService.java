@@ -48,8 +48,11 @@ public class UserService {
 
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public UserAccount changeRole(UUID userId, Role newRole) {
+    public UserAccount changeRole(UUID userId, Role newRole, String actorEmail) {
         UserAccount user = users.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        if (user.getEmail().equals(actorEmail)) {
+            throw new CannotChangeOwnRoleException();
+        }
         user.changeRole(newRole);
         return user;
     }

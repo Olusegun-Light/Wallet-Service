@@ -104,11 +104,23 @@ class RoleChangeTest {
     }
 
     @Test
+    void anAdminCannotChangeTheirOwnRole() {
+        String adminEmail = staff(Role.ADMIN);
+        String adminId = users.findByEmail(adminEmail).orElseThrow().getId().toString();
+
+        assertThat(changeRole(accessToken(adminEmail), adminId, "CUSTOMER"))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("CANNOT_CHANGE_OWN_ROLE"));
+        assertThat(users.findById(UUID.fromString(adminId)).orElseThrow().getRole()).isEqualTo(Role.ADMIN);
+    }
+
+    @Test
     @WithMockUser(roles = "OPS")
     void theServiceRefusesOpsEvenWithoutHttp() {
         UUID anyId = UUID.randomUUID();
 
-        assertThatThrownBy(() -> userService.changeRole(anyId, Role.ADMIN))
+        assertThatThrownBy(() -> userService.changeRole(anyId, Role.ADMIN, "someone@example.com"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -116,7 +128,7 @@ class RoleChangeTest {
     void theServiceRefusesWhenNobodyIsSignedIn() {
         UUID anyId = UUID.randomUUID();
 
-        assertThatThrownBy(() -> userService.changeRole(anyId, Role.ADMIN))
+        assertThatThrownBy(() -> userService.changeRole(anyId, Role.ADMIN, "someone@example.com"))
                 .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
     }
 
