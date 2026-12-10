@@ -6,11 +6,13 @@ import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class UserService {
@@ -44,8 +46,15 @@ public class UserService {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public UserAccount changeRole(UUID userId, Role newRole) {
+        UserAccount user = users.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        user.changeRole(newRole);
+        return user;
+    }
+
     static String normalise(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 }
-

@@ -69,4 +69,8 @@ public class UserAccount {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public void changeRole(Role newROle) {
+        this.role = newROle;
+    }
 }

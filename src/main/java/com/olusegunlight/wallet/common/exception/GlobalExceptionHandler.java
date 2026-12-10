@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
+import com.olusegunlight.wallet.user.service.UserNotFoundException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -24,6 +25,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Email already registered");
         problem.setProperty("code", "EMAIL_ALREADY_REGISTERED");
+        return problem;
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    ProblemDetail handleUserNotFound(UserNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("User Not Found");
+        problem.setProperty("code", "USER_NOT_FOUND");
         return problem;
     }
 

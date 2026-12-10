@@ -1,5 +1,6 @@
 package com.olusegunlight.wallet.admin.controller;
 
+import com.olusegunlight.wallet.user.service.UserService;
 import com.olusegunlight.wallet.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,9 @@ class AdminControllerTest {
     @MockitoBean
     JwtDecoder jwtDecoder;
 
+    @MockitoBean
+    UserService userService;
+
     @Test
     void anonymousIs401() {
         assertThat(mvc.get().uri("/api/v1/admin/ping"))
@@ -45,6 +49,12 @@ class AdminControllerTest {
     @Test
     void anAdminIs200() {
         assertThat(mvc.get().uri("/api/v1/admin/ping").with(user("ops@example.com").roles("ADMIN")))
+                .hasStatusOk();
+    }
+
+    @Test
+    void anOpsUserCanReachTheAdminArea() {
+        assertThat(mvc.get().uri("/api/v1/admin/ping").with(user("sade@example.com").roles("OPS")))
                 .hasStatusOk();
     }
 }
