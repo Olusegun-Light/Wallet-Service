@@ -1,5 +1,6 @@
 package com.olusegunlight.wallet.user.service;
 
+import com.olusegunlight.wallet.common.security.Requester;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
 import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Optional;
 
 @Service
 public class UserService {
@@ -44,6 +46,14 @@ public class UserService {
             }
             throw ex;
         }
+    }
+
+    @Transactional(readOnly = true)
+    public UserAccount findVisibleTo(UUID userId, Requester requester) {
+        Optional<UserAccount> user = requester.staff()
+                ? users.findById(userId)
+                : users.findByIdAndEmail(userId, requester.email());
+        return user.orElseThrow(() -> new UserNotFoundException(userId));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
