@@ -1,7 +1,7 @@
 package com.olusegunlight.wallet.admin.controller;
 
-import com.olusegunlight.wallet.user.service.UserService;
 import com.olusegunlight.wallet.config.SecurityConfig;
+import com.olusegunlight.wallet.user.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

@@ -70,7 +70,7 @@ public class UserAccount {
         return createdAt;
     }
 
-    public void changeRole(Role newROle) {
-        this.role = newROle;
+    public void changeRole(Role newRole) {
+        this.role = newRole;
     }
 }

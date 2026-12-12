@@ -40,7 +40,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CannotChangeOwnRoleException.class)
     ProblemDetail handleCannotChangeOwnRole(CannotChangeOwnRoleException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        problem.setTitle("CannotChangeOwnRole");
+        problem.setTitle("Cannot change own role");
         problem.setProperty("code", "CANNOT_CHANGE_OWN_ROLE");
         return problem;
     }
