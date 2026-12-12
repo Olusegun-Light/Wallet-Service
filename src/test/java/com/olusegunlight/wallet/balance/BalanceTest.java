@@ -3,6 +3,7 @@ package com.olusegunlight.wallet.balance;
 import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
 import com.olusegunlight.wallet.ledger.InMemoryLedgerGateway;
+import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import java.nio.charset.StandardCharsets;
@@ -35,6 +37,9 @@ class BalanceTest {
 
     @Autowired
     InMemoryLedgerGateway ledger;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     @Test
     void signingUpOpensALedgerWallet() {
@@ -74,8 +79,55 @@ class BalanceTest {
     }
 
     @Test
+    void aCustomerCanReadTheirOwnBalanceById() {
+        String email = uniqueEmail();
+        register(email);
+        UserAccount user = users.findByEmail(email).orElseThrow();
+        ledger.deposit(user.getLedgerAccountId(), "40.00");
+
+        assertThat(balanceOfUser(user.getId(), accessToken(email)))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("40.00"));
+    }
+
+    @Test
+    void aCustomerCannotReadSomeoneElsesBalance() {
+        String bolaEmail = uniqueEmail();
+        register(bolaEmail);
+        String adaEmail = uniqueEmail();
+        register(adaEmail);
+        UUID bolaId = users.findByEmail(bolaEmail).orElseThrow().getId();
+
+        assertThat(balanceOfUser(bolaId, accessToken(adaEmail)))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("USER_NOT_FOUND"));
+    }
+
+    @Test
+    void opsCanReadAnyCustomersBalance() {
+        String customerEmail = uniqueEmail();
+        register(customerEmail);
+        UserAccount customer = users.findByEmail(customerEmail).orElseThrow();
+        ledger.deposit(customer.getLedgerAccountId(), "7.25");
+        String opsEmail = "ops-" + UUID.randomUUID() + "@example.com";
+        users.save(new UserAccount(opsEmail, passwordEncoder.encode(PASSWORD), "Staff Member", Role.OPS));
+
+        assertThat(balanceOfUser(customer.getId(), accessToken(opsEmail)))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("7.25"));
+    }
+
+    @Test
     void withoutATokenIs401() {
         assertThat(mvc.get().uri("/api/v1/me/balance")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder balanceOfUser(UUID userId, String token) {
+        return mvc.get().uri("/api/v1/users/{id}/balance", userId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
     private void register(String email) {
