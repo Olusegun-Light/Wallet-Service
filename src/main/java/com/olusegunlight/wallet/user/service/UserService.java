@@ -1,6 +1,8 @@
 package com.olusegunlight.wallet.user.service;
 
 import com.olusegunlight.wallet.common.security.Requester;
+import com.olusegunlight.wallet.ledger.client.LedgerAccount;
+import com.olusegunlight.wallet.ledger.client.LedgerGateway;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
 import com.olusegunlight.wallet.user.dto.UpdateProfileRequest;
 import com.olusegunlight.wallet.user.entity.Role;
@@ -24,10 +26,12 @@ public class UserService {
 
     private final UserAccountRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final LedgerGateway ledger;
 
-    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder) {
+    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder, LedgerGateway ledger) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.ledger = ledger;
     }
 
     @Transactional
@@ -39,7 +43,7 @@ public class UserService {
         UserAccount user = new UserAccount(email, passwordEncoder.encode(request.password()),
                 request.fullName().strip(), Role.CUSTOMER);
         try {
-            return users.saveAndFlush(user);
+            users.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
             if (ex.getCause() instanceof ConstraintViolationException cve
                     && EMAIL_UNIQUE_INDEX.equals(cve.getConstraintName())) {
@@ -47,6 +51,9 @@ public class UserService {
             }
             throw ex;
         }
+        LedgerAccount wallet = ledger.openWallet(user.ledgerHandle(), user.getFullName());
+        user.attachLedgerAccount(wallet.id());
+        return user;
     }
 
     @Transactional(readOnly = true)

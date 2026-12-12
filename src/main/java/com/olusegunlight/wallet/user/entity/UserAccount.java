@@ -32,6 +32,9 @@ public class UserAccount {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "ledger_account_id")
+    private String ledgerAccountId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
@@ -68,6 +71,18 @@ public class UserAccount {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getLedgerAccountId() {
+        return ledgerAccountId;
+    }
+
+    public String ledgerHandle() {
+        return id.toString().replace("-", "");
+    }
+
+    public void attachLedgerAccount(String accountId) {
+        this.ledgerAccountId = accountId;
     }
 
     public void rename(String newFullName) {

@@ -1,12 +1,15 @@
 package com.olusegunlight.wallet;
 
+import com.olusegunlight.wallet.ledger.FakeLedgerConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @TestConfiguration(proxyBeanMethods = false)
+@Import(FakeLedgerConfiguration.class)
 public class TestcontainersConfiguration {
 
 	@Bean

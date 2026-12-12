@@ -1,6 +1,7 @@
 package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
+import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
 import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
 import com.olusegunlight.wallet.user.service.UserNotFoundException;
@@ -42,6 +43,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Cannot change own role");
         problem.setProperty("code", "CANNOT_CHANGE_OWN_ROLE");
+        return problem;
+    }
+
+    @ExceptionHandler(WalletNotFoundException.class)
+    ProblemDetail handleWalletNotFound(WalletNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Wallet not found");
+        problem.setProperty("code", "WALLET_NOT_FOUND");
         return problem;
     }
 
