@@ -51,7 +51,7 @@ public class RestLedgerGateway implements LedgerGateway {
                 .body(LedgerBalance.class));
     }
 
-    public static <T> T call(Supplier<T> request) {
+    private static <T> T call(Supplier<T> request) {
         try {
             return request.get();
         } catch (ResourceAccessException ex) {
