@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.user.service;
 
 import com.olusegunlight.wallet.common.security.Requester;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
+import com.olusegunlight.wallet.user.dto.UpdateProfileRequest;
 import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
@@ -54,6 +55,14 @@ public class UserService {
                 ? users.findById(userId)
                 : users.findByIdAndEmail(userId, requester.email());
         return user.orElseThrow(() -> new UserNotFoundException(userId));
+    }
+
+    @Transactional
+    public UserAccount updateOwnProfile(UUID userId, String requesterEmail, UpdateProfileRequest request) {
+        UserAccount user = users.findByIdAndEmail(userId, requesterEmail)
+                .orElseThrow(() -> new UserNotFoundException(userId));
+        user.rename(request.fullName().strip());
+        return user;
     }
 
     @PreAuthorize("hasRole('ADMIN')")

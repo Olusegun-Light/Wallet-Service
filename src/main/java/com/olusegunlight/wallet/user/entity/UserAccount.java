@@ -70,6 +70,10 @@ public class UserAccount {
         return createdAt;
     }
 
+    public void rename(String newFullName) {
+        this.fullName = newFullName;
+    }
+
     public void changeRole(Role newRole) {
         this.role = newRole;
     }

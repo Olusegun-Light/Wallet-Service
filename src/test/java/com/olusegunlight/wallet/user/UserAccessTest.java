@@ -87,6 +87,30 @@ class UserAccessTest {
     }
 
     @Test
+    void aCustomerCanRenameThemselves() {
+        String email = uniqueEmail();
+        String id = idOf(register(email));
+
+        assertThat(rename(id, accessToken(email), "Ada Obi-Bello"))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.fullName", v -> v.assertThat().isEqualTo("Ada Obi-Bello"));
+    }
+
+    @Test
+    void nobodyElseCanRenameYouNotEvenOps() {
+        String bolaId = idOf(register(uniqueEmail()));
+        String adaEmail = uniqueEmail();
+        register(adaEmail);
+
+        assertThat(rename(bolaId, accessToken(adaEmail), "Hacked"))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(rename(bolaId, accessToken(staff(Role.OPS)), "Hacked"))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(users.findById(UUID.fromString(bolaId)).orElseThrow().getFullName()).isEqualTo("Ada Obi");
+    }
+
+    @Test
     void withoutATokenIs401() {
         assertThat(mvc.get().uri("/api/v1/users/{id}", UUID.randomUUID()))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
@@ -95,6 +119,15 @@ class UserAccessTest {
     private MockMvcTester.MockMvcRequestBuilder getUser(String id, String token) {
         return mvc.get().uri("/api/v1/users/{id}", id)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder rename(String id, String token, String fullName) {
+        return mvc.patch().uri("/api/v1/users/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"fullName": "%s"}
+                        """.formatted(fullName));
     }
 
     private String staff(Role role) {
