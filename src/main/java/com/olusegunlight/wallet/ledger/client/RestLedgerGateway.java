@@ -18,7 +18,7 @@ public class RestLedgerGateway implements LedgerGateway {
     @Override
     public LedgerAccount openWallet(String handle, String name) {
         return http.post()
-                .uri("api/v1/accounts")
+                .uri("/api/v1/accounts")
                 .body(new OpenWalletRequest(handle, name))
                 .retrieve()
                 .body(LedgerAccount.class);

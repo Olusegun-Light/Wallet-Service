@@ -17,7 +17,7 @@ public class BalanceService {
     private final UserService userService;
     private final LedgerGateway ledger;
 
-    public BalanceService(UserAccountRepository users, LedgerGateway ledger,  UserService userService) {
+    public BalanceService(UserAccountRepository users, LedgerGateway ledger, UserService userService) {
         this.users = users;
         this.ledger = ledger;
         this.userService = userService;
@@ -25,10 +25,7 @@ public class BalanceService {
 
     public LedgerBalance balanceOf(String email) {
         UserAccount user = users.findByEmail(email).orElseThrow(WalletNotFoundException::new);
-        if (user.getLedgerAccountId() == null) {
-            throw new WalletNotFoundException();
-        }
-        return ledger.balanceOf(user.getLedgerAccountId());
+        return balanceOf(user);
     }
 
     public LedgerBalance balanceOfUser(UUID userId, Requester requester) {
@@ -39,7 +36,6 @@ public class BalanceService {
         if(user.getLedgerAccountId() == null) {
             throw new WalletNotFoundException();
         }
-
         return ledger.balanceOf(user.getLedgerAccountId());
     }
 }
