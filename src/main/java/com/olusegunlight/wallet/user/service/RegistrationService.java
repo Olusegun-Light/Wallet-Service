@@ -25,11 +25,22 @@ public class RegistrationService {
     public UserAccount register(RegisterRequest request) {
         UserAccount user = userService.register(request);
         try {
-            LedgerAccount wallet = ledger.openWallet(user.ledgerHandle(), user.getFullName());
-            return userService.attachLedgerAccount(user.getId(), wallet.id());
+            return openWallet(user);
         } catch (LedgerUnavailableException ex) {
             log.warn("Registered user {} without a ledger wallet: {}", user.getId(), ex.getMessage());
             return user;
         }
+    }
+
+    public void ensureWallet(String email) {
+        UserAccount user = userService.findByEmail(email);
+        if (user.getLedgerAccountId() == null) {
+            openWallet(user);
+        }
+    }
+
+    private UserAccount openWallet(UserAccount user) {
+        LedgerAccount wallet = ledger.openWallet(user.ledgerHandle(), user.getFullName());
+        return userService.attachLedgerAccount(user.getId(), wallet.id());
     }
 }

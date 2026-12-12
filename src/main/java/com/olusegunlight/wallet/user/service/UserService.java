@@ -1,8 +1,6 @@
 package com.olusegunlight.wallet.user.service;
 
 import com.olusegunlight.wallet.common.security.Requester;
-import com.olusegunlight.wallet.ledger.client.LedgerAccount;
-import com.olusegunlight.wallet.ledger.client.LedgerGateway;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
 import com.olusegunlight.wallet.user.dto.UpdateProfileRequest;
 import com.olusegunlight.wallet.user.entity.Role;
@@ -11,6 +9,7 @@ import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +48,11 @@ public class UserService {
             }
             throw ex;
         }
+    }
+
+    @Transactional(readOnly = true)
+    public UserAccount findByEmail(String email) {
+        return users.findByEmail(email).orElseThrow(() -> new UsernameNotFoundException("No user with that email"));
     }
 
     @Transactional

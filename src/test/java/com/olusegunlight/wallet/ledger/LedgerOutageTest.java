@@ -72,6 +72,49 @@ class LedgerOutageTest {
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("LEDGER_UNAVAILABLE"));
     }
 
+    @Test
+    void aWalletMissedAtSignupCanBeOpenedLater() {
+        ledger.breakWith(new LedgerUnavailableException("ledger down"));
+        String email = uniqueEmail();
+        register(email).exchange();
+        ledger.repair();
+
+        assertThat(ensureWallet(accessToken(email))).hasStatus(HttpStatus.NO_CONTENT);
+
+        String ledgerAccountId = users.findByEmail(email).orElseThrow().getLedgerAccountId();
+        assertThat(ledgerAccountId).isNotNull();
+        assertThat(ledger.hasAccount(ledgerAccountId)).isTrue();
+    }
+
+    @Test
+    void ensuringAWalletTwiceIsHarmless() {
+        String email = uniqueEmail();
+        register(email).exchange();
+        String before = users.findByEmail(email).orElseThrow().getLedgerAccountId();
+        String token = accessToken(email);
+
+        assertThat(ensureWallet(token)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(ensureWallet(token)).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(users.findByEmail(email).orElseThrow().getLedgerAccountId()).isEqualTo(before);
+    }
+
+    @Test
+    void ensuringAWalletWhileTheLedgerIsDownIs503() {
+        ledger.breakWith(new LedgerUnavailableException("ledger down"));
+        String email = uniqueEmail();
+        register(email).exchange();
+
+        assertThat(ensureWallet(accessToken(email)))
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("LEDGER_UNAVAILABLE"));
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder ensureWallet(String token) {
+        return mvc.put().uri("/api/v1/me/wallet").header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
     private MockMvcTester.MockMvcRequestBuilder register(String email) {
         return mvc.post().uri("/api/v1/users")
                 .contentType(MediaType.APPLICATION_JSON)
