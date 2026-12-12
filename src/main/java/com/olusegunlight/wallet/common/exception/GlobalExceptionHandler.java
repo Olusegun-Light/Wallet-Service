@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
+import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
 import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
 import com.olusegunlight.wallet.user.service.UserNotFoundException;
@@ -52,6 +53,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Wallet not found");
         problem.setProperty("code", "WALLET_NOT_FOUND");
         return problem;
+    }
+
+    @ExceptionHandler(LedgerUnavailableException.class)
+    ResponseEntity<ProblemDetail> handleLedgerUnavailable(LedgerUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Balances are temporarily unavailable. Please try again shortly.");
+        problem.setTitle("Ledger unavailable");
+        problem.setProperty("code", "LEDGER_UNAVAILABLE");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(problem);
     }
 
     @ExceptionHandler(AuthenticationException.class)

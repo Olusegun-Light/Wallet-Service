@@ -26,12 +26,10 @@ public class UserService {
 
     private final UserAccountRepository users;
     private final PasswordEncoder passwordEncoder;
-    private final LedgerGateway ledger;
 
-    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder, LedgerGateway ledger) {
+    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
-        this.ledger = ledger;
     }
 
     @Transactional
@@ -43,7 +41,7 @@ public class UserService {
         UserAccount user = new UserAccount(email, passwordEncoder.encode(request.password()),
                 request.fullName().strip(), Role.CUSTOMER);
         try {
-            users.saveAndFlush(user);
+            return users.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
             if (ex.getCause() instanceof ConstraintViolationException cve
                     && EMAIL_UNIQUE_INDEX.equals(cve.getConstraintName())) {
@@ -51,8 +49,12 @@ public class UserService {
             }
             throw ex;
         }
-        LedgerAccount wallet = ledger.openWallet(user.ledgerHandle(), user.getFullName());
-        user.attachLedgerAccount(wallet.id());
+    }
+
+    @Transactional
+    public UserAccount attachLedgerAccount(UUID userId, String ledgerAccountId) {
+        UserAccount user = users.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        user.attachLedgerAccount(ledgerAccountId);
         return user;
     }
 

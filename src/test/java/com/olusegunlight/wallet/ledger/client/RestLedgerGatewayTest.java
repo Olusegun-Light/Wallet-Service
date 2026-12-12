@@ -7,16 +7,17 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.net.SocketTimeoutException;
 import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 class RestLedgerGatewayTest {
 
@@ -62,5 +63,54 @@ class RestLedgerGatewayTest {
         assertThat(balance.amount()).isEqualByComparingTo("1250.10");
         assertThat(balance.amount().scale()).isEqualTo(2);
         server.verify();
+    }
+
+    @Test
+    void aLedger5xxMeansTheLedgerIsUnavailable() {
+        server.expect(requestTo("http://ledger.test/api/v1/accounts/wallet%3Aabc123/balance"))
+                .andRespond(withServerError());
+
+        assertThatThrownBy(() -> gateway.balanceOf("wallet:abc123"))
+                .isInstanceOf(LedgerUnavailableException.class);
+    }
+
+    @Test
+    void aTimeoutMeansTheLedgerIsUnavailable() {
+        server.expect(requestTo("http://ledger.test/api/v1/accounts/wallet%3Aabc123/balance"))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        assertThatThrownBy(() -> gateway.balanceOf("wallet:abc123"))
+                .isInstanceOf(LedgerUnavailableException.class)
+                .hasCauseInstanceOf(ResourceAccessException.class);
+    }
+
+    @Test
+    void openingAWalletThatAlreadyExistsReturnsTheExistingOne() {
+        server.expect(requestTo("http://ledger.test/api/v1/accounts"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.CONFLICT)
+                        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                        .body("""
+                                {"status": 409, "code": "ACCOUNT_ALREADY_EXISTS"}
+                                """));
+        server.expect(requestTo("http://ledger.test/api/v1/accounts/wallet%3Aabc123"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"id": "wallet:abc123", "name": "Ada Obi", "type": "LIABILITY", "currency": "NGN"}
+                        """, MediaType.APPLICATION_JSON));
+
+        LedgerAccount account = gateway.openWallet("abc123", "Ada Obi");
+
+        assertThat(account.id()).isEqualTo("wallet:abc123");
+        server.verify();
+    }
+
+    @Test
+    void aLedger400IsOurBugAndIsNotHidden() {
+        server.expect(requestTo("http://ledger.test/api/v1/accounts"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> gateway.openWallet("NOT VALID", "Ada Obi"))
+                .isInstanceOf(HttpClientErrorException.BadRequest.class);
     }
 }

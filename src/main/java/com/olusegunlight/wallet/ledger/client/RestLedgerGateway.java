@@ -2,34 +2,61 @@ package com.olusegunlight.wallet.ledger.client;
 
 import com.olusegunlight.wallet.ledger.config.LedgerProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+
+import java.util.function.Supplier;
 
 @Component
 @EnableConfigurationProperties(LedgerProperties.class)
 public class RestLedgerGateway implements LedgerGateway {
 
+    private static final String WALLET_ID_PREFIX = "wallet:";
+
     private final RestClient http;
 
     public RestLedgerGateway(RestClient.Builder builder, LedgerProperties properties) {
-        this.http = builder.baseUrl(properties.baseUrl().toString()).build();
+        this.http = builder
+                .baseUrl(properties.baseUrl().toString())
+                .defaultStatusHandler(HttpStatusCode::is5xxServerError, (request, response) -> {
+                    throw new LedgerUnavailableException("Ledger answered " + response.getStatusCode());
+                })
+                .build();
     }
 
     @Override
     public LedgerAccount openWallet(String handle, String name) {
-        return http.post()
-                .uri("/api/v1/accounts")
-                .body(new OpenWalletRequest(handle, name))
-                .retrieve()
-                .body(LedgerAccount.class);
+        try {
+            return call(() -> http.post()
+                    .uri("/api/v1/accounts")
+                    .body(new OpenWalletRequest(handle, name))
+                    .retrieve()
+                    .body(LedgerAccount.class));
+        } catch (HttpClientErrorException.Conflict alreadyOpen) {
+            return call(() -> http.get()
+                    .uri("/api/v1/accounts/{accountId}", WALLET_ID_PREFIX + handle)
+                    .retrieve()
+                    .body(LedgerAccount.class));
+        }
     }
 
     @Override
     public LedgerBalance balanceOf(String accountId) {
-        return http.get()
+        return call(() -> http.get()
                 .uri("/api/v1/accounts/{accountId}/balance", accountId)
                 .retrieve()
-                .body(LedgerBalance.class);
+                .body(LedgerBalance.class));
+    }
+
+    public static <T> T call(Supplier<T> request) {
+        try {
+            return request.get();
+        } catch (ResourceAccessException ex) {
+            throw new LedgerUnavailableException("Ledger unreachable: " + ex.getMessage(), ex);
+        }
     }
 
     record OpenWalletRequest(String handle, String name) {

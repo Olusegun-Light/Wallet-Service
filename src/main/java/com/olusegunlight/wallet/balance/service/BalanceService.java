@@ -33,7 +33,7 @@ public class BalanceService {
     }
 
     private LedgerBalance balanceOf(UserAccount user) {
-        if(user.getLedgerAccountId() == null) {
+        if (user.getLedgerAccountId() == null) {
             throw new WalletNotFoundException();
         }
         return ledger.balanceOf(user.getLedgerAccountId());

@@ -4,6 +4,7 @@ import com.olusegunlight.wallet.common.security.Requester;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
 import com.olusegunlight.wallet.user.dto.UpdateProfileRequest;
 import com.olusegunlight.wallet.user.dto.UserResponse;
+import com.olusegunlight.wallet.user.service.RegistrationService;
 import com.olusegunlight.wallet.user.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -24,15 +25,17 @@ import java.util.UUID;
 public class UserController {
 
     private final UserService userService;
+    private final RegistrationService registrationService;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, RegistrationService registrationService) {
         this.userService = userService;
+        this.registrationService = registrationService;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
-        return UserResponse.from(userService.register(request));
+        return UserResponse.from(registrationService.register(request));
     }
 
     @GetMapping("/{id}")
