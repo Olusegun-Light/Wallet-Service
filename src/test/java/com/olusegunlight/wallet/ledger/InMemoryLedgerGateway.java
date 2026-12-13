@@ -3,14 +3,20 @@ package com.olusegunlight.wallet.ledger;
 import com.olusegunlight.wallet.ledger.client.LedgerAccount;
 import com.olusegunlight.wallet.ledger.client.LedgerBalance;
 import com.olusegunlight.wallet.ledger.client.LedgerGateway;
+import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
+import com.olusegunlight.wallet.ledger.client.LedgerTransfer;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class InMemoryLedgerGateway implements LedgerGateway {
 
+    private static final BigDecimal FEE = new BigDecimal("25.00");
+
     private final Map<String, BigDecimal> balances = new ConcurrentHashMap<>();
+    private final Map<String, LedgerTransfer> transfersByKey = new ConcurrentHashMap<>();
     private volatile RuntimeException failure;
 
     @Override
@@ -29,6 +35,29 @@ public class InMemoryLedgerGateway implements LedgerGateway {
             throw new IllegalStateException("No ledger account " + accountId);
         }
         return new LedgerBalance(accountId, amount, "NGN");
+    }
+
+    @Override
+    public synchronized LedgerTransfer transfer(String fromAccountId, String toAccountId, BigDecimal amount,
+                                                String idempotencyKey) {
+        failIfBroken();
+        LedgerTransfer earlier = transfersByKey.get(idempotencyKey);
+        if (earlier != null) {
+            return earlier;
+        }
+        BigDecimal debit = amount.add(FEE);
+        if (balances.get(fromAccountId).compareTo(debit) < 0) {
+            throw new LedgerRejectedException("INSUFFICIENT_FUNDS");
+        }
+        balances.merge(fromAccountId, debit.negate(), BigDecimal::add);
+        balances.merge(toAccountId, amount, BigDecimal::add);
+        LedgerTransfer entry = new LedgerTransfer("entry-" + UUID.randomUUID());
+        transfersByKey.put(idempotencyKey, entry);
+        return entry;
+    }
+
+    public BigDecimal balance(String accountId) {
+        return balances.get(accountId);
     }
 
     public void deposit(String accountId, String amount) {

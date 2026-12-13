@@ -11,13 +11,20 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.math.BigDecimal;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class RestLedgerGatewayTest {
 
@@ -112,5 +119,40 @@ class RestLedgerGatewayTest {
 
         assertThatThrownBy(() -> gateway.openWallet("NOT VALID", "Ada Obi"))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
+    }
+
+    @Test
+    void aTransferForwardsTheIdempotencyKeyAndSendsTheAmountAsAString() {
+        server.expect(requestTo("http://ledger.test/api/v1/transactions/transfers"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Idempotency-Key", "user-1:key-1"))
+                .andExpect(content().json("""
+                        {"fromAccountId": "wallet:a", "toAccountId": "wallet:b", "amount": "100.50"}
+                        """))
+                .andRespond(withStatus(HttpStatus.CREATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("""
+                                {"id": "entry-1", "description": "Transfer", "currency": "NGN", "postings": []}
+                                """));
+
+        LedgerTransfer entry = gateway.transfer("wallet:a", "wallet:b", new BigDecimal("100.50"), "user-1:key-1");
+
+        assertThat(entry.id()).isEqualTo("entry-1");
+        server.verify();
+    }
+
+    @Test
+    void aLedger422IsARejectionWithTheLedgersCode() {
+        server.expect(requestTo("http://ledger.test/api/v1/transactions/transfers"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                        .body("""
+                                {"status": 422, "title": "Insufficient funds", "detail": "Insufficient funds in wallet:a",
+                                 "code": "INSUFFICIENT_FUNDS"}
+                                """));
+
+        assertThatThrownBy(() -> gateway.transfer("wallet:a", "wallet:b", new BigDecimal("100.00"), "k"))
+                .isInstanceOfSatisfying(LedgerRejectedException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo("INSUFFICIENT_FUNDS"));
     }
 }

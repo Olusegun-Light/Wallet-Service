@@ -2,7 +2,11 @@ package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
+import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
+import com.olusegunlight.wallet.transfer.service.CannotSendToSelfException;
+import com.olusegunlight.wallet.transfer.service.IdempotencyKeyReusedException;
+import com.olusegunlight.wallet.transfer.service.RecipientNotFoundException;
 import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
 import com.olusegunlight.wallet.user.service.UserNotFoundException;
@@ -64,6 +68,44 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, "30")
                 .body(problem);
+    }
+
+    @ExceptionHandler(RecipientNotFoundException.class)
+    ProblemDetail handleRecipientNotFound(RecipientNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Recipient not found");
+        problem.setProperty("code", "RECIPIENT_NOT_FOUND");
+        return problem;
+    }
+
+    @ExceptionHandler(CannotSendToSelfException.class)
+    ProblemDetail handleCannotSendToSelf(CannotSendToSelfException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+        problem.setTitle("CannotSendToSelf");
+        problem.setProperty("code", "CANNOT_SEND_TO_SELF");
+        return problem;
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    ProblemDetail handleIdempotencyKey(IdempotencyKeyReusedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+        problem.setTitle("Idempotency key reused");
+        problem.setProperty("code", "IDEMPOTENCY_KEY_REUSED");
+        return problem;
+    }
+
+    @ExceptionHandler(LedgerRejectedException.class)
+    ProblemDetail handleLedgerRejected(LedgerRejectedException ex) {
+        String detail = switch (ex.getCode()) {
+            case "INSUFFICIENT_FUNDS" -> "Your balance is too low for this amount plus the ₦25 fee";
+            case "TRANSFER_LIMIT_EXCEEDED" -> "This amount is above the maximum for a single transfer";
+            case "ACCOUNT_NOT_ACTIVE" -> "This wallet cannot send money right now";
+            default -> "The transfer was rejected";
+        };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, detail);
+        problem.setTitle("Transfer rejected");
+        problem.setProperty("code", ex.getCode());
+        return problem;
     }
 
     @ExceptionHandler(AuthenticationException.class)

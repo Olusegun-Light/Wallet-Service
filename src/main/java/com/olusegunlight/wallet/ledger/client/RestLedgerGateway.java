@@ -8,6 +8,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.math.BigDecimal;
 import java.util.function.Supplier;
 
 @Component
@@ -51,6 +52,25 @@ public class RestLedgerGateway implements LedgerGateway {
                 .body(LedgerBalance.class));
     }
 
+    @Override
+    public LedgerTransfer transfer(String fromAccountId, String toAccountId, BigDecimal amount, String idempotencyKey) {
+        try {
+            return call(() -> http.post()
+                    .uri("/api/v1/transactions/transfers")
+                    .header("Idempotency-Key", idempotencyKey)
+                    .body(new TransferRequest(fromAccountId, toAccountId, amount.toPlainString()))
+                    .retrieve()
+                    .body(LedgerTransfer.class)
+            );
+        } catch (HttpClientErrorException ex) {
+            if (ex.getStatusCode().value() == 422) {
+                LedgerProblem problem = ex.getResponseBodyAs(LedgerProblem.class);
+                throw new LedgerRejectedException(problem == null ? "UNKOWN" : problem.code());
+            }
+            throw ex;
+        }
+    }
+
     private static <T> T call(Supplier<T> request) {
         try {
             return request.get();
@@ -60,6 +80,12 @@ public class RestLedgerGateway implements LedgerGateway {
     }
 
     record OpenWalletRequest(String handle, String name) {
+    }
+
+    record TransferRequest(String fromAccountId, String toAccountId, String amount) {
+    }
+
+    record LedgerProblem(String code) {
     }
 
 }
