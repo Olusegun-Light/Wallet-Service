@@ -11,6 +11,7 @@ import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -53,6 +54,12 @@ public class TransferService {
             Transfer winner = transfers.findBySenderIdAndIdempotencyKey(sender.getId(), idempotencyKey).orElseThrow();
             return replay(winner, recipient, request);
         }
+    }
+
+    public List<Transfer> sentBy(String senderEmail) {
+        return users.findByEmail(senderEmail)
+                .map(sender -> transfers.findBySenderIdOrderByCreatedAtDesc(sender.getId()))
+                .orElse(List.of());
     }
 
     public static SendResult replay(Transfer earlier, UserAccount recipient, SendMoneyRequest request) {

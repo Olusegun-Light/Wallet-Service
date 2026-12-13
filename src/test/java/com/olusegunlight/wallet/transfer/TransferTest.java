@@ -125,6 +125,32 @@ class TransferTest {
                 .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    void customersSeeTheirOwnTransfersNewestFirst() {
+        String ada = fundedCustomer("1000.00");
+        String bola = fundedCustomer("1000.00");
+        String chidi = customer();
+        String adaToken = accessToken(ada);
+        send(adaToken, "key-1", chidi, "10.00").exchange();
+        send(adaToken, "key-2", chidi, "20.00").exchange();
+        send(accessToken(bola), "key-1", chidi, "30.00").exchange();
+
+        assertThat(mvc.get().uri("/api/v1/transfers").header(HttpHeaders.AUTHORIZATION, "Bearer " + adaToken))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.length()", v -> v.assertThat().isEqualTo(2))
+                .hasPathSatisfying("$[0].amount", v -> v.assertThat().isEqualTo("20.00"))
+                .hasPathSatisfying("$[1].amount", v -> v.assertThat().isEqualTo("10.00"));
+    }
+
+    @Test
+    void aCustomerWithNoTransfersGetsAnEmptyList() {
+        assertThat(mvc.get().uri("/api/v1/transfers").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(customer())))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.length()", v -> v.assertThat().isEqualTo(0));
+    }
+
     private MockMvcTester.MockMvcRequestBuilder send(String token, String key, String recipientEmail, String amount) {
         return mvc.post().uri("/api/v1/transfers")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
