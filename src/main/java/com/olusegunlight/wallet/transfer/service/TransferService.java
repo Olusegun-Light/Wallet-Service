@@ -30,7 +30,7 @@ public class TransferService {
 
     public SendResult send(String senderEmail, String idempotencyKey, SendMoneyRequest request) {
         UserAccount sender = users.findByEmail(senderEmail).orElseThrow(WalletNotFoundException::new);
-        if(sender.getLedgerAccountId() == null) {
+        if (sender.getLedgerAccountId() == null) {
             throw new WalletNotFoundException();
         }
         UserAccount recipient = users.findByEmail(request.recipientEmail().strip().toLowerCase(Locale.ROOT))
@@ -41,7 +41,7 @@ public class TransferService {
         }
 
         Optional<Transfer> earlier = transfers.findBySenderIdAndIdempotencyKey(sender.getId(), idempotencyKey);
-        if(earlier.isPresent()) {
+        if (earlier.isPresent()) {
             return replay(earlier.get(), recipient, request);
         }
 
@@ -62,7 +62,7 @@ public class TransferService {
                 .orElse(List.of());
     }
 
-    public static SendResult replay(Transfer earlier, UserAccount recipient, SendMoneyRequest request) {
+    private static SendResult replay(Transfer earlier, UserAccount recipient, SendMoneyRequest request) {
         if (!earlier.sameRequestAs(recipient.getId(), request.amount())) {
             throw new IdempotencyKeyReusedException();
         }

@@ -81,7 +81,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CannotSendToSelfException.class)
     ProblemDetail handleCannotSendToSelf(CannotSendToSelfException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
-        problem.setTitle("CannotSendToSelf");
+        problem.setTitle("Cannot send to yourself");
         problem.setProperty("code", "CANNOT_SEND_TO_SELF");
         return problem;
     }

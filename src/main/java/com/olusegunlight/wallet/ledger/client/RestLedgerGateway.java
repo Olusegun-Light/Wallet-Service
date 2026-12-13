@@ -60,12 +60,11 @@ public class RestLedgerGateway implements LedgerGateway {
                     .header("Idempotency-Key", idempotencyKey)
                     .body(new TransferRequest(fromAccountId, toAccountId, amount.toPlainString()))
                     .retrieve()
-                    .body(LedgerTransfer.class)
-            );
+                    .body(LedgerTransfer.class));
         } catch (HttpClientErrorException ex) {
             if (ex.getStatusCode().value() == 422) {
                 LedgerProblem problem = ex.getResponseBodyAs(LedgerProblem.class);
-                throw new LedgerRejectedException(problem == null ? "UNKOWN" : problem.code());
+                throw new LedgerRejectedException(problem == null ? "UNKNOWN" : problem.code());
             }
             throw ex;
         }

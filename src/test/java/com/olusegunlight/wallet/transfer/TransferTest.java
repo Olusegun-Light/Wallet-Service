@@ -151,6 +151,16 @@ class TransferTest {
                 .hasPathSatisfying("$.length()", v -> v.assertThat().isEqualTo(0));
     }
 
+    @Test
+    void sendingToYourselfIs422() {
+        String ada = fundedCustomer("100.00");
+
+        assertThat(send(accessToken(ada), "key-1", ada, "10.00"))
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("CANNOT_SEND_TO_SELF"));
+    }
+
     private MockMvcTester.MockMvcRequestBuilder send(String token, String key, String recipientEmail, String amount) {
         return mvc.post().uri("/api/v1/transfers")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

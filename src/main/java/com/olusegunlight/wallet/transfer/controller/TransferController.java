@@ -28,7 +28,7 @@ public class TransferController {
     }
 
     @PostMapping
-    public ResponseEntity<TransferResponse> send(@RequestHeader("Idempotency-key") String idempotencyKey,
+    public ResponseEntity<TransferResponse> send(@RequestHeader("Idempotency-Key") String idempotencyKey,
                                                  @Valid @RequestBody SendMoneyRequest request,
                                                  Authentication authentication) {
         SendResult result = transferService.send(authentication.getName(), idempotencyKey, request);
