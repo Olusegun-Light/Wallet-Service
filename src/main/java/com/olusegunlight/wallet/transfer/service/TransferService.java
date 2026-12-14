@@ -3,6 +3,8 @@ package com.olusegunlight.wallet.transfer.service;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
 import com.olusegunlight.wallet.ledger.client.LedgerGateway;
 import com.olusegunlight.wallet.ledger.client.LedgerTransfer;
+import com.olusegunlight.wallet.limit.rule.TransferAttempt;
+import com.olusegunlight.wallet.limit.rule.TransferRule;
 import com.olusegunlight.wallet.transfer.dto.SendMoneyRequest;
 import com.olusegunlight.wallet.transfer.entity.Transfer;
 import com.olusegunlight.wallet.transfer.repository.TransferRepository;
@@ -11,6 +13,8 @@ import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -21,11 +25,15 @@ public class TransferService {
     private final UserAccountRepository users;
     private final TransferRepository transfers;
     private final LedgerGateway ledger;
+    private final List<TransferRule> rules;
+    private final Clock clock;
 
-    public TransferService(UserAccountRepository users, TransferRepository transfers, LedgerGateway ledger) {
+    public TransferService(UserAccountRepository users, TransferRepository transfers, LedgerGateway ledger, List<TransferRule> rules, Clock clock) {
         this.users = users;
         this.transfers = transfers;
         this.ledger = ledger;
+        this.rules = rules;
+        this.clock = clock;
     }
 
     public SendResult send(String senderEmail, String idempotencyKey, SendMoneyRequest request) {
@@ -45,9 +53,13 @@ public class TransferService {
             return replay(earlier.get(), recipient, request);
         }
 
+        Instant now = clock.instant();
+        TransferAttempt attempt = new TransferAttempt(sender.getId(), sender.getKycTier(), request.amount(), now);
+        rules.forEach(rule -> rule.check(attempt));
+
         LedgerTransfer entry = ledger.transfer(sender.getLedgerAccountId(), recipient.getLedgerAccountId(),
                 request.amount(), sender.getId() + ":" + idempotencyKey);
-        Transfer transfer = new Transfer(sender.getId(), recipient.getId(), request.amount(), idempotencyKey, entry.id());
+        Transfer transfer = new Transfer(sender.getId(), recipient.getId(), request.amount(), idempotencyKey, entry.id(), now);
         try {
             return new SendResult(transfers.saveAndFlush(transfer), false);
         } catch (DataIntegrityViolationException raceLost) {

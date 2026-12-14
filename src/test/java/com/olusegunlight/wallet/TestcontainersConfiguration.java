@@ -7,9 +7,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
+import com.olusegunlight.wallet.support.TestClockConfiguration;
+
 
 @TestConfiguration(proxyBeanMethods = false)
-@Import(FakeLedgerConfiguration.class)
+@Import({FakeLedgerConfiguration.class, TestClockConfiguration.class})
 public class TestcontainersConfiguration {
 
 	@Bean

@@ -25,3 +25,15 @@ wallet:
     refresh-token-ttl: 7d
   ledger:
     base-url: http://localhost:8080
+  limits:
+    tiers:
+      tier-1:
+        single: "20000.00"
+        daily: "50000.00"
+      tier-2:
+        single: "100000.00"
+        daily: "200000.00"
+      tier-3:
+        single: "1000000.00"
+        daily: "5000000.00"
+

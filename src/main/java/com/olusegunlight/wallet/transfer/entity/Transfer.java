@@ -40,13 +40,13 @@ public class Transfer {
     protected Transfer() {
     }
 
-    public Transfer(UUID senderId, UUID recipientId, BigDecimal amount, String idempotencyKey, String ledgerEntryId) {
+    public Transfer(UUID senderId, UUID recipientId, BigDecimal amount, String idempotencyKey, String ledgerEntryId, Instant createdAt) {
         this.senderId = senderId;
         this.recipientId = recipientId;
         this.amount = amount;
         this.idempotencyKey = idempotencyKey;
         this.ledgerEntryId = ledgerEntryId;
-        this.createdAt = Instant.now();
+        this.createdAt = createdAt;
     }
 
     public boolean sameRequestAs(UUID otherRecipientId, BigDecimal otherAmount) {

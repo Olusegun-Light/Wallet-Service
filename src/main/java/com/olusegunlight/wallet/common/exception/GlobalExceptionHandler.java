@@ -4,6 +4,7 @@ import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
 import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
+import com.olusegunlight.wallet.limit.rule.TransferLimitExceededException;
 import com.olusegunlight.wallet.transfer.service.CannotSendToSelfException;
 import com.olusegunlight.wallet.transfer.service.IdempotencyKeyReusedException;
 import com.olusegunlight.wallet.transfer.service.RecipientNotFoundException;
@@ -105,6 +106,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, detail);
         problem.setTitle("Transfer rejected");
         problem.setProperty("code", ex.getCode());
+        return problem;
+    }
+
+    @ExceptionHandler(TransferLimitExceededException.class)
+    ProblemDetail handleTransferLimitExceeded(TransferLimitExceededException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+        problem.setTitle("Transfer limit exceeded");
+        problem.setProperty("code", ex.getCode());
+        problem.setProperty("limit", ex.getLimit().toPlainString());
         return problem;
     }
 

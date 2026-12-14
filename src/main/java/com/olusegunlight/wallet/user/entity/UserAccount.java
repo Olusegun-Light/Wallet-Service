@@ -39,6 +39,10 @@ public class UserAccount {
     @Column(nullable = false)
     private Role role;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kyc_tier", nullable = false)
+    private KycTier kycTier;
+
     protected UserAccount() {}
 
     public UserAccount(String email, String passwordHash, String fullName, Role role) {
@@ -46,6 +50,7 @@ public class UserAccount {
         this.passwordHash = passwordHash;
         this.fullName = fullName;
         this.role = role;
+        this.kycTier = KycTier.TIER_1;
         this.createdAt = Instant.now();
     }
 
@@ -83,6 +88,14 @@ public class UserAccount {
 
     public void attachLedgerAccount(String accountId) {
         this.ledgerAccountId = accountId;
+    }
+
+    public KycTier getKycTier() {
+        return kycTier;
+    }
+
+    public void changeKycTier(KycTier newTier) {
+        this.kycTier = newTier;
     }
 
     public void rename(String newFullName) {
