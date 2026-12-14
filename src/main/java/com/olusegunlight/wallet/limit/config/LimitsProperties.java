@@ -20,7 +20,7 @@ public record LimitsProperties(@NotNull Map<KycTier, @Valid TierLimits> tiers, @
         return tiers.get(tier);
     }
 
-    @AssertTrue(message = "every Kyc tier needs limits")
+    @AssertTrue(message = "every KYC tier needs limits")
     public boolean isEveryTierConfigured() {
         return tiers != null && tiers.keySet().containsAll(EnumSet.allOf(KycTier.class));
     }

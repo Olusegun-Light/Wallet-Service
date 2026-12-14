@@ -25,7 +25,7 @@ public class DailyTransferLimit implements TransferRule {
         BigDecimal max = limits.forTier(attempt.tier()).daily();
         BigDecimal sentToday = transfers.sumSentSince(attempt.senderId(), BusinessDay.startOf(attempt.at()));
         BigDecimal remaining = max.subtract(sentToday);
-        if ( attempt.amount().compareTo(remaining) > 0) {
+        if (attempt.amount().compareTo(remaining) > 0) {
             throw new TransferLimitExceededException("DAILY_LIMIT_EXCEEDED",
                     "This would take you over your daily limit; you can still send "
                             + remaining.max(BigDecimal.ZERO).toPlainString() + " today", max);
