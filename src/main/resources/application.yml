@@ -26,6 +26,7 @@ wallet:
   ledger:
     base-url: http://localhost:8080
   limits:
+    night-cap: "10000.00"
     tiers:
       tier-1:
         single: "20000.00"

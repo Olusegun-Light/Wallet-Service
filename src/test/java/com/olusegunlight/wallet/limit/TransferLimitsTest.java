@@ -130,6 +130,33 @@ class TransferLimitsTest {
                 .hasPathSatisfying("$.remainingToday", v -> v.assertThat().isEqualTo("37499.50"));
     }
 
+    @Test
+    void atNightInLagosSingleTransfersAreCapped() {
+        String ada = fundedCustomer();
+        String bola = customer();
+        String token = accessToken(ada);
+        clock.setTo(Instant.parse("2026-12-13T23:30:00Z"));
+
+        assertThat(send(token, "k1", bola, "10000.01"))
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("NIGHT_LIMIT_EXCEEDED"));
+        assertThat(send(token, "k2", bola, "10000.00")).hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    void theNightCapEndsAt5amLagosTime() {
+        String ada = fundedCustomer();
+        String bola = customer();
+        String token = accessToken(ada);
+
+        clock.setTo(Instant.parse("2026-12-14T03:59:00Z"));
+        assertThat(send(token, "k1", bola, "15000.00")).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+
+        clock.setTo(Instant.parse("2026-12-14T04:00:00Z"));
+        assertThat(send(token, "k2", bola, "15000.00")).hasStatus(HttpStatus.CREATED);
+    }
+
     private MockMvcTester.MockMvcRequestBuilder send(String token, String key, String recipientEmail, String amount) {
         return mvc.post().uri("/api/v1/transfers")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

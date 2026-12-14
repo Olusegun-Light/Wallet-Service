@@ -14,7 +14,7 @@ import java.util.Map;
 
 @Validated
 @ConfigurationProperties(prefix = "wallet.limits")
-public record LimitsProperties(@NotNull Map<KycTier, @Valid TierLimits> tiers) {
+public record LimitsProperties(@NotNull Map<KycTier, @Valid TierLimits> tiers, @NotNull @Positive BigDecimal nightCap) {
 
     public TierLimits forTier(KycTier tier) {
         return tiers.get(tier);
