@@ -1,5 +1,6 @@
 package com.olusegunlight.wallet.user.service;
 
+import com.olusegunlight.wallet.audit.annotation.Audited;
 import com.olusegunlight.wallet.common.security.Requester;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
 import com.olusegunlight.wallet.user.dto.UpdateProfileRequest;
@@ -78,6 +79,7 @@ public class UserService {
         return user;
     }
 
+    @Audited(action = "ROLE_CHANGE")
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public UserAccount changeRole(UUID userId, Role newRole, String actorEmail) {

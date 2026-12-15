@@ -1,5 +1,6 @@
 package com.olusegunlight.wallet.transfer.service;
 
+import com.olusegunlight.wallet.audit.annotation.Audited;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
 import com.olusegunlight.wallet.ledger.client.LedgerGateway;
 import com.olusegunlight.wallet.ledger.client.LedgerTransfer;
@@ -36,6 +37,7 @@ public class TransferService {
         this.clock = clock;
     }
 
+    @Audited(action = "TRANSFER_SEND")
     public SendResult send(String senderEmail, String idempotencyKey, SendMoneyRequest request) {
         UserAccount sender = users.findByEmail(senderEmail).orElseThrow(WalletNotFoundException::new);
         if (sender.getLedgerAccountId() == null) {
