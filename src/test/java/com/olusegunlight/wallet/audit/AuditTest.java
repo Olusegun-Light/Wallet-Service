@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -124,6 +125,32 @@ class AuditTest {
         assertThat(auditEvents.findByActorOrderByOccurredAtDesc("auditor@example.com"))
                 .extracting(AuditEvent::getAction, AuditEvent::getOutcome)
                 .containsExactly(tuple("ROLE_CHANGE", Outcome.FAILURE));
+    }
+
+    @Test
+    void anAdminCanReadSomeonesAuditTrailNewestFirst() {
+        String admin = staff(Role.ADMIN);
+        String adminToken = accessToken(admin);
+        String customerId = idOf(customer());
+        changeRole(adminToken, customerId, "OPS").exchange();
+        changeRole(adminToken, idOf(admin), "CUSTOMER").exchange();
+
+        assertThat(mvc.get().uri("/api/v1/admin/audit-events?actor={actor}", admin)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.length()", v -> v.assertThat().isEqualTo(2))
+                .hasPathSatisfying("$[0].outcome", v -> v.assertThat().isEqualTo("FAILURE"))
+                .hasPathSatisfying("$[1].outcome", v -> v.assertThat().isEqualTo("SUCCESS"));
+    }
+
+    @Test
+    void opsCannotReadTheAuditTrail() {
+        String ops = staff(Role.OPS);
+
+        assertThat(mvc.get().uri("/api/v1/admin/audit-events?actor={actor}", ops)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(ops)))
+                .hasStatus(HttpStatus.FORBIDDEN);
     }
 
     private MockMvcTester.MockMvcRequestBuilder changeRole(String token, String userId, String role) {
