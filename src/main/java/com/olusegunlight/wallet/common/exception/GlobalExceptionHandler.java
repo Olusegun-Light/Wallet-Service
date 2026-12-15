@@ -2,6 +2,10 @@ package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
+import com.olusegunlight.wallet.kyc.entity.CannotApproveOwnRequestException;
+import com.olusegunlight.wallet.kyc.entity.RequestAlreadyDecidedException;
+import com.olusegunlight.wallet.kyc.service.RequestAlreadyPendingException;
+import com.olusegunlight.wallet.kyc.service.TierRequestNotFoundException;
 import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
 import com.olusegunlight.wallet.limit.rule.TransferLimitExceededException;
@@ -16,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -115,6 +120,47 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Transfer limit exceeded");
         problem.setProperty("code", ex.getCode());
         problem.setProperty("limit", ex.getLimit().toPlainString());
+        return problem;
+    }
+
+    @ExceptionHandler(TierRequestNotFoundException.class)
+    ProblemDetail handleTierRequestNotFound(TierRequestNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Tier change request not found");
+        problem.setProperty("code", "TIER_REQUEST_NOT_FOUND");
+        return problem;
+    }
+
+    @ExceptionHandler(RequestAlreadyPendingException.class)
+    ProblemDetail handleRequestAlreadyPending(RequestAlreadyPendingException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Request already pending");
+        problem.setProperty("code", "REQUEST_ALREADY_PENDING");
+        return problem;
+    }
+
+    @ExceptionHandler(RequestAlreadyDecidedException.class)
+    ProblemDetail handleRequestAlreadyDecided(RequestAlreadyDecidedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Request already decided");
+        problem.setProperty("code", "REQUEST_ALREADY_DECIDED");
+        return problem;
+    }
+
+    @ExceptionHandler(CannotApproveOwnRequestException.class)
+    ProblemDetail handleCannotApproveOwnRequest(CannotApproveOwnRequestException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        problem.setTitle("Four-eyes rule");
+        problem.setProperty("code", "CANNOT_APPROVE_OWN_REQUEST");
+        return problem;
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    ProblemDetail handleConcurrentUpdate(ObjectOptimisticLockingFailureException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Someone else changed this at the same moment. Reload and try again.");
+        problem.setTitle("Concurrent update");
+        problem.setProperty("code", "CONCURRENT_UPDATE");
         return problem;
     }
 
