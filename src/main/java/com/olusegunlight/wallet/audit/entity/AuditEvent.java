@@ -16,7 +16,7 @@ import java.util.UUID;
 @Table(name = "audit_events")
 public class AuditEvent {
 
-    public enum Outcome { SUCCESS, FAILURE }
+    public enum Outcome {SUCCESS, FAILURE}
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -72,6 +72,4 @@ public class AuditEvent {
     public Instant getOccurredAt() {
         return occurredAt;
     }
-
-
 }

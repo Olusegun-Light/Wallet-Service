@@ -29,7 +29,9 @@ public class TransferService {
     private final List<TransferRule> rules;
     private final Clock clock;
 
-    public TransferService(UserAccountRepository users, TransferRepository transfers, LedgerGateway ledger, List<TransferRule> rules, Clock clock) {
+    public TransferService(
+            UserAccountRepository users, TransferRepository transfers, LedgerGateway ledger,
+            List<TransferRule> rules, Clock clock) {
         this.users = users;
         this.transfers = transfers;
         this.ledger = ledger;
