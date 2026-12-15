@@ -35,4 +35,9 @@ public class TierChangeController {
     public TierChangeResponse approve(@PathVariable UUID id, Authentication authentication) {
         return TierChangeResponse.from(tierChangeService.approve(id, authentication.getName()));
     }
+
+    @PostMapping("/{id}/reject")
+    public TierChangeResponse reject(@PathVariable UUID id, Authentication authentication) {
+        return TierChangeResponse.from(tierChangeService.reject(id, authentication.getName()));
+    }
 }

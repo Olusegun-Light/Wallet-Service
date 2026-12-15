@@ -114,6 +114,38 @@ class TierChangeTest {
         assertThat(request(tokenFor(Role.CUSTOMER), customer, "TIER_3")).hasStatus(HttpStatus.FORBIDDEN);
     }
 
+    @Test
+    void aRejectedRequestLeavesTheTierAloneAndFreesTheSlot() {
+        UUID customer = userWithRole(Role.CUSTOMER);
+        String opsToken = tokenFor(Role.OPS);
+        String requestId = idOf(request(opsToken, customer, "TIER_3"));
+
+        assertThat(reject(tokenFor(Role.ADMIN), requestId))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("REJECTED"));
+        assertThat(tierOf(customer)).isEqualTo(KycTier.TIER_1);
+        assertThat(request(opsToken, customer, "TIER_2")).hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    void aRejectedRequestCannotBeApproved() {
+        UUID customer = userWithRole(Role.CUSTOMER);
+        String requestId = idOf(request(tokenFor(Role.OPS), customer, "TIER_3"));
+        reject(tokenFor(Role.ADMIN), requestId).exchange();
+
+        assertThat(approve(tokenFor(Role.ADMIN), requestId))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("REQUEST_ALREADY_DECIDED"));
+        assertThat(tierOf(customer)).isEqualTo(KycTier.TIER_1);
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder reject(String token, String requestId) {
+        return mvc.post().uri("/api/v1/admin/tier-requests/{id}/reject", requestId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
     private MockMvcTester.MockMvcRequestBuilder request(String token, UUID userId, String tier) {
         return mvc.post().uri("/api/v1/admin/tier-requests")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

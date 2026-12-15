@@ -63,6 +63,10 @@ public class TierChangeRequest {
         decide(RequestStatus.APPROVED, checker, now);
     }
 
+    public void reject(String checker, Instant now) {
+        decide(RequestStatus.REJECTED, checker, now);
+    }
+
     private void decide(RequestStatus outcome, String checker, Instant now) {
         if (status != RequestStatus.PENDING) {
             throw new RequestAlreadyDecidedException(status);

@@ -61,4 +61,14 @@ public class TierChangeService {
         user.changeKycTier(request.getRequestedTier());
         return request;
     }
+
+    @Audited(action = "TIER_CHANGE_REJECT")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public TierChangeRequest reject(UUID requestId, String checker) {
+        TierChangeRequest request = requests.findById(requestId)
+                .orElseThrow(() -> new TierRequestNotFoundException(requestId));
+        request.reject(checker, Instant.now(clock));
+        return request;
+    }
 }
