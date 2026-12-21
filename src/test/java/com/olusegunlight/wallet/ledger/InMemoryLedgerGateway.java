@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
 
 public class InMemoryLedgerGateway implements LedgerGateway {
 
@@ -38,8 +39,14 @@ public class InMemoryLedgerGateway implements LedgerGateway {
     }
 
     @Override
-    public synchronized LedgerTransfer transfer(String fromAccountId, String toAccountId, BigDecimal amount,
-                                                String idempotencyKey) {
+    public LedgerTransfer transfer(String fromAccountId, String toAccountId, BigDecimal amount,
+                                   String idempotencyKey) {
+        pauseForLatency();
+        return transferNow(fromAccountId, toAccountId, amount, idempotencyKey);
+    }
+
+    private synchronized LedgerTransfer transferNow(String fromAccountId, String toAccountId, BigDecimal amount,
+                                                    String idempotencyKey) {
         failIfBroken();
         LedgerTransfer earlier = transfersByKey.get(idempotencyKey);
         if (earlier != null) {
@@ -74,6 +81,19 @@ public class InMemoryLedgerGateway implements LedgerGateway {
 
     public void repair() {
         this.failure = null;
+        this.latency = Duration.ZERO;
+    }
+
+    public void slowDownBy(Duration latency) {
+        this.latency = latency;
+    }
+
+    private void pauseForLatency() {
+        try {
+            Thread.sleep(latency);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void failIfBroken() {
@@ -82,4 +102,6 @@ public class InMemoryLedgerGateway implements LedgerGateway {
             throw current;
         }
     }
+
+    private volatile Duration latency = Duration.ZERO;
 }

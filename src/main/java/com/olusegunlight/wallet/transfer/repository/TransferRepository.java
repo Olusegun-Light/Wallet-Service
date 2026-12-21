@@ -19,6 +19,7 @@ public interface TransferRepository extends JpaRepository<Transfer, UUID> {
     @Query("""
             select coalesce(sum(t.amount), 0) from Transfer t
             where t.senderId = :senderId and t.createdAt >= :since
+              and t.status <> com.olusegunlight.wallet.transfer.entity.TransferStatus.FAILED
             """)
     BigDecimal sumSentSince(UUID senderId, Instant since);
 }

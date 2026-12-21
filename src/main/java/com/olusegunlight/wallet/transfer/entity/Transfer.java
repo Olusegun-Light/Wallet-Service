@@ -2,6 +2,8 @@ package com.olusegunlight.wallet.transfer.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -31,8 +33,15 @@ public class Transfer {
     @Column(name = "idempotency_key", nullable = false)
     private String idempotencyKey;
 
-    @Column(name = "ledger_entry_id", nullable = false)
+    @Column(name = "ledger_entry_id")
     private String ledgerEntryId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TransferStatus status;
+
+    @Column(name = "failure_code")
+    private String failureCode;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -40,13 +49,31 @@ public class Transfer {
     protected Transfer() {
     }
 
-    public Transfer(UUID senderId, UUID recipientId, BigDecimal amount, String idempotencyKey, String ledgerEntryId, Instant createdAt) {
+    public Transfer(UUID senderId, UUID recipientId, BigDecimal amount, String idempotencyKey, Instant createdAt) {
         this.senderId = senderId;
         this.recipientId = recipientId;
         this.amount = amount;
         this.idempotencyKey = idempotencyKey;
-        this.ledgerEntryId = ledgerEntryId;
         this.createdAt = createdAt;
+        this.status = TransferStatus.PENDING;
+    }
+
+    public void complete(String ledgerEntryId) {
+        requirePending();
+        this.ledgerEntryId = ledgerEntryId;
+        this.status = TransferStatus.COMPLETED;
+    }
+
+    public void fail(String failureCode) {
+        requirePending();
+        this.failureCode = failureCode;
+        this.status = TransferStatus.FAILED;
+    }
+
+    public void requirePending() {
+        if (status != TransferStatus.PENDING) {
+            throw new IllegalStateException("Transfer " + id + " is already " + status);
+        }
     }
 
     public boolean sameRequestAs(UUID otherRecipientId, BigDecimal otherAmount) {
@@ -71,6 +98,14 @@ public class Transfer {
 
     public String getLedgerEntryId() {
         return ledgerEntryId;
+    }
+
+    public TransferStatus getStatus() {
+        return status;
+    }
+
+    public String getFailureCode() {
+        return failureCode;
     }
 
     public Instant getCreatedAt() {
