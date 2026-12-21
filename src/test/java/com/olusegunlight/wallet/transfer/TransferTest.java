@@ -161,6 +161,24 @@ class TransferTest {
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("CANNOT_SEND_TO_SELF"));
     }
 
+    @Test
+    void aRejectedTransferShowsUpAsFailedAndDoesNotUseUpTheDailyLimit() {
+        String ada = fundedCustomer("100.00");
+        String bola = customer();
+        String token = accessToken(ada);
+        send(token, "too-much", bola, "20000.00").exchange();
+
+        assertThat(mvc.get().uri("/api/v1/transfers").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$[0].status", v -> v.assertThat().isEqualTo("FAILED"))
+                .hasPathSatisfying("$[0].failureCode", v -> v.assertThat().isEqualTo("INSUFFICIENT_FUNDS"));
+        assertThat(mvc.get().uri("/api/v1/me/limits").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.sentToday", v -> v.assertThat().isEqualTo("0"));
+    }
+
     private MockMvcTester.MockMvcRequestBuilder send(String token, String key, String recipientEmail, String amount) {
         return mvc.post().uri("/api/v1/transfers")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
