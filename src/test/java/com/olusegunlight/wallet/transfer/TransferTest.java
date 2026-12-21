@@ -166,7 +166,7 @@ class TransferTest {
         String ada = fundedCustomer("100.00");
         String bola = customer();
         String token = accessToken(ada);
-        send(token, "too-much", bola, "20000.00").exchange();
+        send(token, "too-much", bola, "5000.00").exchange();
 
         assertThat(mvc.get().uri("/api/v1/transfers").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .hasStatusOk()

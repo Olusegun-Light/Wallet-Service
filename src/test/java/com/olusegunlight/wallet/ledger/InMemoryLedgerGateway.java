@@ -16,6 +16,8 @@ public class InMemoryLedgerGateway implements LedgerGateway {
 
     private static final BigDecimal FEE = new BigDecimal("25.00");
 
+    private volatile Duration latency = Duration.ZERO;
+
     private final Map<String, BigDecimal> balances = new ConcurrentHashMap<>();
     private final Map<String, LedgerTransfer> transfersByKey = new ConcurrentHashMap<>();
     private volatile RuntimeException failure;
@@ -102,6 +104,4 @@ public class InMemoryLedgerGateway implements LedgerGateway {
             throw current;
         }
     }
-
-    private volatile Duration latency = Duration.ZERO;
 }

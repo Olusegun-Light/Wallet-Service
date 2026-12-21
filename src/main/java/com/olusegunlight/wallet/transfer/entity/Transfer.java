@@ -70,7 +70,7 @@ public class Transfer {
         this.status = TransferStatus.FAILED;
     }
 
-    public void requirePending() {
+    private void requirePending() {
         if (status != TransferStatus.PENDING) {
             throw new IllegalStateException("Transfer " + id + " is already " + status);
         }
