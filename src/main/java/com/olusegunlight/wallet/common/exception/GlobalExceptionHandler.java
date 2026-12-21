@@ -18,6 +18,8 @@ import com.olusegunlight.wallet.transfer.service.RecipientNotFoundException;
 import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
 import com.olusegunlight.wallet.user.service.UserNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -35,6 +37,8 @@ import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     ProblemDetail handleEmailAlreadyRegistered(EmailAlreadyRegisteredException ex) {
@@ -70,6 +74,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(LedgerUnavailableException.class)
     ResponseEntity<ProblemDetail> handleLedgerUnavailable(LedgerUnavailableException ex) {
+        log.warn("Ledger unavailable: {}", ex.getMessage());
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Balances are temporarily unavailable. Please try again shortly.");
         problem.setTitle("Ledger unavailable");
@@ -201,6 +206,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(PaymentProviderUnavailableException.class)
     ResponseEntity<ProblemDetail> handlePaymentProviderUnavailable(PaymentProviderUnavailableException ex) {
+        log.warn("Payment provider unavailable: {}", ex.getMessage());
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Card payments are temporarily unavailable. Please try again shortly.");
         problem.setTitle("Payment provider unavailable");

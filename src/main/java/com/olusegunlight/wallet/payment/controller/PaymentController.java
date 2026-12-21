@@ -24,7 +24,7 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final PaymentCheckout paymentCheckout;
 
-    public PaymentController(PaymentService paymentService,  PaymentCheckout paymentCheckout) {
+    public PaymentController(PaymentService paymentService, PaymentCheckout paymentCheckout) {
         this.paymentService = paymentService;
         this.paymentCheckout = paymentCheckout;
     }
