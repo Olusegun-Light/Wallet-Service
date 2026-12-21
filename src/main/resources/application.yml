@@ -17,6 +17,8 @@ spring:
     clients:
       connect-timeout: 2s
       read-timeout: 5s
+  config:
+    import: optional:file:.env[.properties]
 
 wallet:
   jwt:
@@ -40,3 +42,7 @@ wallet:
   payments:
     ttl: 30m
     expiry-check: 1m
+  flutterwave:
+    base-url: https://api.flutterwave.com
+    secret-key: ${FLUTTERWAVE_SECRET_KEY:}
+    redirect-url: http://localhost:8081/payment-return

@@ -10,6 +10,7 @@ import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
 import com.olusegunlight.wallet.limit.rule.TransferLimitExceededException;
 import com.olusegunlight.wallet.payment.entity.IllegalPaymentTransitionException;
+import com.olusegunlight.wallet.payment.provider.PaymentProviderUnavailableException;
 import com.olusegunlight.wallet.payment.service.PaymentNotFoundException;
 import com.olusegunlight.wallet.transfer.service.CannotSendToSelfException;
 import com.olusegunlight.wallet.transfer.service.IdempotencyKeyReusedException;
@@ -196,6 +197,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Invalid refresh token");
         problem.setProperty("code", "INVALID_REFRESH_TOKEN");
         return problem;
+    }
+
+    @ExceptionHandler(PaymentProviderUnavailableException.class)
+    ResponseEntity<ProblemDetail> handlePaymentProviderUnavailable(PaymentProviderUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Card payments are temporarily unavailable. Please try again shortly.");
+        problem.setTitle("Payment provider unavailable");
+        problem.setProperty("code", "PAYMENT_PROVIDER_UNAVAILABLE");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(problem);
     }
 
     @Override

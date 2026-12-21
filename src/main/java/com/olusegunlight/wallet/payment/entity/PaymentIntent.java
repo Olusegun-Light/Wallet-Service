@@ -47,6 +47,9 @@ public class PaymentIntent {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "checkout_url")
+    private String checkoutUrl;
+
     @Version
     private long version;
 
@@ -60,6 +63,10 @@ public class PaymentIntent {
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
         this.status = PaymentStatus.PENDING;
+    }
+
+    public void attachCheckout(String checkoutUrl) {
+        this.checkoutUrl = checkoutUrl;
     }
 
     public void succeed(Instant now) {
@@ -115,6 +122,10 @@ public class PaymentIntent {
 
     public Instant getExpiresAt() {
         return expiresAt;
+    }
+
+    public String getCheckoutUrl() {
+        return checkoutUrl;
     }
 
     public long getVersion() {

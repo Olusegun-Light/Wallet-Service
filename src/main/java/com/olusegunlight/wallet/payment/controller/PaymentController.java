@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.payment.controller;
 
 import com.olusegunlight.wallet.payment.dto.PaymentResponse;
 import com.olusegunlight.wallet.payment.dto.StartPaymentRequest;
+import com.olusegunlight.wallet.payment.service.PaymentCheckout;
 import com.olusegunlight.wallet.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -21,15 +22,17 @@ import java.util.UUID;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final PaymentCheckout paymentCheckout;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(PaymentService paymentService,  PaymentCheckout paymentCheckout) {
         this.paymentService = paymentService;
+        this.paymentCheckout = paymentCheckout;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PaymentResponse start(@Valid @RequestBody StartPaymentRequest request, Authentication authentication) {
-        return PaymentResponse.from(paymentService.start(authentication.getName(), request.amount()));
+        return PaymentResponse.from(paymentCheckout.start(authentication.getName(), request.amount()));
     }
 
     @GetMapping("/{id}")
@@ -40,5 +43,10 @@ public class PaymentController {
     @PostMapping("/{id}/cancel")
     public PaymentResponse cancel(@PathVariable UUID id, Authentication authentication) {
         return PaymentResponse.from(paymentService.cancelMine(authentication.getName(), id));
+    }
+
+    @PostMapping("/{id}/verify")
+    public PaymentResponse verify(@PathVariable UUID id, Authentication authentication) {
+        return PaymentResponse.from(paymentCheckout.verify(authentication.getName(), id));
     }
 }

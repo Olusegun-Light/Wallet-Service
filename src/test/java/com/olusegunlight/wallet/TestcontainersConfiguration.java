@@ -1,6 +1,7 @@
 package com.olusegunlight.wallet;
 
 import com.olusegunlight.wallet.ledger.FakeLedgerConfiguration;
+import com.olusegunlight.wallet.payment.FakePaymentProviderConfiguration;
 import com.olusegunlight.wallet.support.TestClockConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -11,7 +12,7 @@ import org.testcontainers.utility.DockerImageName;
 
 
 @TestConfiguration(proxyBeanMethods = false)
-@Import({FakeLedgerConfiguration.class, TestClockConfiguration.class})
+@Import({FakeLedgerConfiguration.class, FakePaymentProviderConfiguration.class, TestClockConfiguration.class})
 public class TestcontainersConfiguration {
 
 	@Bean

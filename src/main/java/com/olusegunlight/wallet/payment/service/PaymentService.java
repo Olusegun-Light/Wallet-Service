@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.payment.service;
 
 import com.olusegunlight.wallet.payment.config.PaymentProperties;
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
+import com.olusegunlight.wallet.payment.provider.ProviderPayment;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.service.UserService;
@@ -62,6 +63,29 @@ public class PaymentService {
     public PaymentIntent markFailed(UUID paymentId, String reason) {
         PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
         payment.fail(reason, Instant.now(clock));
+        return payment;
+    }
+
+    @Transactional
+    public PaymentIntent attachCheckout(UUID paymentId, String checkoutUrl) {
+        PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
+        payment.attachCheckout(checkoutUrl);
+        return payment;
+    }
+
+    @Transactional
+    public PaymentIntent applyProviderResult(UUID paymentId, ProviderPayment result) {
+        PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
+        Instant now = Instant.now(clock);
+        if (result.isSuccessful()) {
+            if (payment.getAmount().compareTo(result.amount()) == 0 && "NGN".equals(result.currency())) {
+                payment.succeed(now);
+            } else {
+                payment.fail("AMOUNT_MISMATCH", now);
+            }
+        } else if (result.isFailed()) {
+            payment.fail("DECLINED_BY_PROVIDER", now);
+        }
         return payment;
     }
 
