@@ -37,7 +37,7 @@ public class PaymentService {
         return payments.save(new PaymentIntent(user.getId(), amount, reference, now, now.plus(properties.ttl())));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public PaymentIntent findMine(String email, UUID paymentId) {
         UserAccount user = userService.findByEmail(email);
         return payments.findByIdAndUserId(paymentId, user.getId())

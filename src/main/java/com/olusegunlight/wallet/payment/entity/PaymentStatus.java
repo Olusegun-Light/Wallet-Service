@@ -16,5 +16,4 @@ public enum PaymentStatus {
             case SUCCESSFUL, FAILED -> false;
         };
     }
-
 }
