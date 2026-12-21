@@ -6,12 +6,13 @@ public enum PaymentStatus {
     PENDING,
     SUCCESSFUL,
     FAILED,
-    EXPIRED;
+    EXPIRED,
+    CANCELLED;
 
     public boolean canMoveTo(PaymentStatus next) {
         return switch (this) {
-            case PENDING -> Set.of(SUCCESSFUL, FAILED, EXPIRED).contains(next);
-            case EXPIRED -> next == SUCCESSFUL;
+            case PENDING -> Set.of(SUCCESSFUL, FAILED, EXPIRED, CANCELLED).contains(next);
+            case EXPIRED, CANCELLED -> next == SUCCESSFUL;
             case SUCCESSFUL, FAILED -> false;
         };
     }

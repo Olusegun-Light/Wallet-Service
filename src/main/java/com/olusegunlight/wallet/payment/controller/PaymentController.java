@@ -36,4 +36,9 @@ public class PaymentController {
     public PaymentResponse get(@PathVariable UUID id, Authentication authentication) {
         return PaymentResponse.from(paymentService.findMine(authentication.getName(), id));
     }
+
+    @PostMapping("/{id}/cancel")
+    public PaymentResponse cancel(@PathVariable UUID id, Authentication authentication) {
+        return PaymentResponse.from(paymentService.cancelMine(authentication.getName(), id));
+    }
 }

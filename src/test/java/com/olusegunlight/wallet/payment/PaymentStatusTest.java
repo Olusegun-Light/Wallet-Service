@@ -3,6 +3,7 @@ package com.olusegunlight.wallet.payment;
 import com.olusegunlight.wallet.payment.entity.PaymentStatus;
 import org.junit.jupiter.api.Test;
 
+import static com.olusegunlight.wallet.payment.entity.PaymentStatus.CANCELLED;
 import static com.olusegunlight.wallet.payment.entity.PaymentStatus.EXPIRED;
 import static com.olusegunlight.wallet.payment.entity.PaymentStatus.FAILED;
 import static com.olusegunlight.wallet.payment.entity.PaymentStatus.PENDING;
@@ -22,6 +23,14 @@ class PaymentStatusTest {
     void anExpiredPaymentCanStillSucceedBecauseTheMoneyMayArriveLate() {
         assertThat(EXPIRED.canMoveTo(SUCCESSFUL)).isTrue();
         assertThat(EXPIRED.canMoveTo(FAILED)).isFalse();
+    }
+
+    @Test
+    void aCancelledPaymentCanOnlyBecomeSuccessful() {
+        assertThat(PENDING.canMoveTo(CANCELLED)).isTrue();
+        assertThat(CANCELLED.canMoveTo(SUCCESSFUL)).isTrue();
+        assertThat(CANCELLED.canMoveTo(FAILED)).isFalse();
+        assertThat(CANCELLED.canMoveTo(EXPIRED)).isFalse();
     }
 
     @Test

@@ -73,6 +73,11 @@ public class PaymentIntent {
         this.completedAt = now;
     }
 
+    public void cancel(Instant now) {
+        moveTo(PaymentStatus.CANCELLED);
+        this.completedAt = now;
+    }
+
     private void moveTo(PaymentStatus next) {
         if (!status.canMoveTo(next)) {
             throw new IllegalPaymentTransitionException(status, next);

@@ -146,6 +146,45 @@ class PaymentTest {
         assertThat(statusOf(paymentId)).isEqualTo(PaymentStatus.EXPIRED);
     }
 
+    @Test
+    void aCustomerCanCancelTheirPendingPayment() {
+        String token = accessToken(customer());
+        UUID paymentId = paymentIdOf(start(token, "5000.00"));
+
+        assertThat(cancel(token, paymentId))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("CANCELLED"));
+        assertThat(cancel(token, paymentId))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("ILLEGAL_PAYMENT_TRANSITION"));
+    }
+
+    @Test
+    void customersCannotCancelSomeoneElsesPayment() {
+        UUID adaPayment = paymentIdOf(start(accessToken(customer()), "5000.00"));
+
+        assertThat(cancel(accessToken(customer()), adaPayment)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(statusOf(adaPayment)).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    @Test
+    void moneyThatArrivesAfterACancelIsStillHonoured() {
+        String token = accessToken(customer());
+        UUID paymentId = paymentIdOf(start(token, "5000.00"));
+        cancel(token, paymentId).exchange();
+
+        paymentService.markSuccessful(paymentId);
+
+        assertThat(statusOf(paymentId)).isEqualTo(PaymentStatus.SUCCESSFUL);
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder cancel(String token, UUID paymentId) {
+        return mvc.post().uri("/api/v1/payments/{id}/cancel", paymentId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
     private MockMvcTester.MockMvcRequestBuilder start(String token, String amount) {
         return mvc.post().uri("/api/v1/payments")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

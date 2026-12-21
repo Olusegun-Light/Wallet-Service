@@ -45,6 +45,13 @@ public class PaymentService {
     }
 
     @Transactional
+    public PaymentIntent cancelMine(String email, UUID paymentId) {
+        PaymentIntent payment = findMine(email, paymentId);
+        payment.cancel(Instant.now(clock));
+        return payment;
+    }
+
+    @Transactional
     public PaymentIntent markSuccessful(UUID paymentId) {
         PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
         payment.succeed(Instant.now(clock));
