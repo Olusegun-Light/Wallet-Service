@@ -118,6 +118,38 @@ class PaymentCheckoutTest {
         assertThat(verify(accessToken(customer()), adaPayment.getId())).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    void verifyingAFinishedPaymentAgainIsHarmlessAndDoesNotAskTheProvider() {
+        String token = accessToken(customer());
+        PaymentIntent payment = paymentFrom(start(token, "5000.00"));
+        provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
+        verify(token, payment.getId()).exchange();
+        provider.breakWith(new PaymentProviderUnavailableException("Flutterwave down"));
+
+        assertThat(verify(token, payment.getId()))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("SUCCESSFUL"));
+    }
+
+    @Test
+    void aCancelledPaymentIsStillCheckedBecauseTheMoneyMayHaveArrived() {
+        String token = accessToken(customer());
+        PaymentIntent payment = paymentFrom(start(token, "5000.00"));
+        cancel(token, payment.getId()).exchange();
+        provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
+
+        assertThat(verify(token, payment.getId()))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("SUCCESSFUL"));
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder cancel(String token, UUID paymentId) {
+        return mvc.post().uri("/api/v1/payments/{id}/cancel", paymentId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
     private PaymentIntent paymentFrom(MockMvcTester.MockMvcRequestBuilder request) {
         UUID id = UUID.fromString(JsonPath.read(bodyOf(request.exchange()), "$.id"));
         return payments.findById(id).orElseThrow();

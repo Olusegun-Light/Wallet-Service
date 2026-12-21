@@ -1,6 +1,7 @@
 package com.olusegunlight.wallet.payment.service;
 
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
+import com.olusegunlight.wallet.payment.entity.PaymentStatus;
 import com.olusegunlight.wallet.payment.provider.PaymentProvider;
 import com.olusegunlight.wallet.payment.provider.ProviderPayment;
 import com.olusegunlight.wallet.user.entity.UserAccount;
@@ -33,6 +34,9 @@ public class PaymentCheckout {
 
     public PaymentIntent verify(String email, UUID paymentId) {
         PaymentIntent payment = paymentService.findMine(email, paymentId);
+        if (payment.getStatus() == PaymentStatus.SUCCESSFUL || payment.getStatus() == PaymentStatus.FAILED) {
+            return payment;
+        }
         ProviderPayment result = provider.findByReference(payment.getReference());
         return paymentService.applyProviderResult(payment.getId(), result);
     }
