@@ -9,6 +9,8 @@ import com.olusegunlight.wallet.kyc.service.TierRequestNotFoundException;
 import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
 import com.olusegunlight.wallet.limit.rule.TransferLimitExceededException;
+import com.olusegunlight.wallet.payment.entity.IllegalPaymentTransitionException;
+import com.olusegunlight.wallet.payment.service.PaymentNotFoundException;
 import com.olusegunlight.wallet.transfer.service.CannotSendToSelfException;
 import com.olusegunlight.wallet.transfer.service.IdempotencyKeyReusedException;
 import com.olusegunlight.wallet.transfer.service.RecipientNotFoundException;
@@ -161,6 +163,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Someone else changed this at the same moment. Reload and try again.");
         problem.setTitle("Concurrent update");
         problem.setProperty("code", "CONCURRENT_UPDATE");
+        return problem;
+    }
+
+    @ExceptionHandler(PaymentNotFoundException.class)
+    ProblemDetail handlePaymentNotFound(PaymentNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Payment not found");
+        problem.setProperty("code", "PAYMENT_NOT_FOUND");
+        return problem;
+    }
+
+    @ExceptionHandler(IllegalPaymentTransitionException.class)
+    ProblemDetail handleIllegalPaymentTransition(IllegalPaymentTransitionException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Illegal payment transition");
+        problem.setProperty("code", "ILLEGAL_PAYMENT_TRANSITION");
         return problem;
     }
 

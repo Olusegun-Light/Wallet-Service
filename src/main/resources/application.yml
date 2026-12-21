@@ -37,4 +37,6 @@ wallet:
       tier-3:
         single: "1000000.00"
         daily: "5000000.00"
-
+  payments:
+    ttl: 30m
+    expiry-check: 1m
