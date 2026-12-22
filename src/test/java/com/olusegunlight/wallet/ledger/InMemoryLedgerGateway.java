@@ -7,10 +7,11 @@ import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerTransfer;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.time.Duration;
 
 public class InMemoryLedgerGateway implements LedgerGateway {
 
@@ -20,6 +21,7 @@ public class InMemoryLedgerGateway implements LedgerGateway {
 
     private final Map<String, BigDecimal> balances = new ConcurrentHashMap<>();
     private final Map<String, LedgerTransfer> transfersByKey = new ConcurrentHashMap<>();
+    private final Set<String> depositKeys = ConcurrentHashMap.newKeySet();
     private volatile RuntimeException failure;
 
     @Override
@@ -38,6 +40,14 @@ public class InMemoryLedgerGateway implements LedgerGateway {
             throw new IllegalStateException("No ledger account " + accountId);
         }
         return new LedgerBalance(accountId, amount, "NGN");
+    }
+
+    @Override
+    public void deposit(String accountId, BigDecimal amount, String idempotencyKey) {
+        failIfBroken();
+        if (depositKeys.add(idempotencyKey)) {
+            balances.merge(accountId, amount, BigDecimal::add);
+        }
     }
 
     @Override

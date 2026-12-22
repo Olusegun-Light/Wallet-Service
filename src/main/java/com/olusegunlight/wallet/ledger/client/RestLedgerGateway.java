@@ -53,6 +53,16 @@ public class RestLedgerGateway implements LedgerGateway {
     }
 
     @Override
+    public void deposit(String accountId, BigDecimal amount, String idempotencyKey) {
+        call(() -> http.post()
+                .uri("/api/v1/accounts/{accountId}/deposits", accountId)
+                .header("Idempotency-Key", idempotencyKey)
+                .body(new DepositRequest(amount.toPlainString()))
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    @Override
     public LedgerTransfer transfer(String fromAccountId, String toAccountId, BigDecimal amount, String idempotencyKey) {
         try {
             return call(() -> http.post()
@@ -82,6 +92,9 @@ public class RestLedgerGateway implements LedgerGateway {
     }
 
     record TransferRequest(String fromAccountId, String toAccountId, String amount) {
+    }
+
+    record DepositRequest(String amount) {
     }
 
     record LedgerProblem(String code) {

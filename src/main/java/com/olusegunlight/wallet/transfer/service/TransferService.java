@@ -3,6 +3,7 @@ package com.olusegunlight.wallet.transfer.service;
 import com.olusegunlight.wallet.audit.annotation.Audited;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
 import com.olusegunlight.wallet.ledger.client.LedgerGateway;
+import com.olusegunlight.wallet.ledger.client.LedgerKeys;
 import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerTransfer;
 import com.olusegunlight.wallet.transfer.dto.SendMoneyRequest;
@@ -61,7 +62,7 @@ public class TransferService {
 
         try {
             LedgerTransfer entry = ledger.transfer(sender.getLedgerAccountId(), recipient.getLedgerAccountId(),
-                    request.amount(), sender.getId() + ":" + idempotencyKey);
+                    request.amount(), LedgerKeys.forTransfer(sender.getId(), idempotencyKey));
             return new SendResult(reservations.complete(transfer.getId(), entry.id()), reservation.seenBefore());
         } catch (LedgerRejectedException rejected) {
             reservations.fail(transfer.getId(), rejected.getCode());

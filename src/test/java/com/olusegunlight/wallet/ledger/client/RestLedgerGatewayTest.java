@@ -155,4 +155,23 @@ class RestLedgerGatewayTest {
                 .isInstanceOfSatisfying(LedgerRejectedException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo("INSUFFICIENT_FUNDS"));
     }
+
+    @Test
+    void aDepositForwardsItsIdempotencyKey() {
+        server.expect(requestTo("http://ledger.test/api/v1/accounts/wallet%3Aabc123/deposits"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Idempotency-Key", "payment:pay_abc"))
+                .andExpect(content().json("""
+                        {"amount": "5000.00"}
+                        """))
+                .andRespond(withStatus(HttpStatus.CREATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("""
+                                {"accountId": "wallet:abc123", "amount": "5000.00", "currency": "NGN"}
+                                """));
+
+        gateway.deposit("wallet:abc123", new BigDecimal("5000.00"), "payment:pay_abc");
+
+        server.verify();
+    }
 }

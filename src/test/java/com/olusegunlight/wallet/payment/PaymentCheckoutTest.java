@@ -17,6 +17,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import com.olusegunlight.wallet.ledger.InMemoryLedgerGateway;
+import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
+import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -42,6 +45,18 @@ class PaymentCheckoutTest {
     @AfterEach
     void repairTheProvider() {
         provider.repair();
+    }
+
+    @Autowired
+    InMemoryLedgerGateway ledger;
+
+    @Autowired
+    UserAccountRepository users;
+
+    @AfterEach
+    void repairTheFakes() {
+        provider.repair();
+        ledger.repair();
     }
 
     @Test
@@ -148,6 +163,43 @@ class PaymentCheckoutTest {
     private MockMvcTester.MockMvcRequestBuilder cancel(String token, UUID paymentId) {
         return mvc.post().uri("/api/v1/payments/{id}/cancel", paymentId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
+    @Test
+    void aSuccessfulPaymentCreditsTheWalletExactlyOnce() {
+        String email = customer();
+        String token = accessToken(email);
+        PaymentIntent payment = paymentFrom(start(token, "5000.00"));
+        provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
+
+        verify(token, payment.getId()).exchange();
+        verify(token, payment.getId()).exchange();
+
+        assertThat(ledger.balance(walletOf(email))).isEqualByComparingTo("5000.00");
+        assertThat(payments.findById(payment.getId()).orElseThrow().isCredited()).isTrue();
+    }
+
+    @Test
+    void aLedgerOutageWhileCreditingIsRecoveredByVerifyingAgain() {
+        String email = customer();
+        String token = accessToken(email);
+        PaymentIntent payment = paymentFrom(start(token, "5000.00"));
+        provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
+        ledger.breakWith(new LedgerUnavailableException("ledger down"));
+
+        assertThat(verify(token, payment.getId())).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        PaymentIntent paidButNotCredited = payments.findById(payment.getId()).orElseThrow();
+        assertThat(paidButNotCredited.getStatus()).isEqualTo(PaymentStatus.SUCCESSFUL);
+        assertThat(paidButNotCredited.isCredited()).isFalse();
+
+        ledger.repair();
+        assertThat(verify(token, payment.getId())).hasStatusOk();
+
+        assertThat(ledger.balance(walletOf(email))).isEqualByComparingTo("5000.00");
+    }
+
+    private String walletOf(String email) {
+        return users.findByEmail(email).orElseThrow().getLedgerAccountId();
     }
 
     private PaymentIntent paymentFrom(MockMvcTester.MockMvcRequestBuilder request) {

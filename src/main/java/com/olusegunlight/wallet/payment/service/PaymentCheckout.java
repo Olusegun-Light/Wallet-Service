@@ -1,5 +1,8 @@
 package com.olusegunlight.wallet.payment.service;
 
+import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
+import com.olusegunlight.wallet.ledger.client.LedgerGateway;
+import com.olusegunlight.wallet.ledger.client.LedgerKeys;
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
 import com.olusegunlight.wallet.payment.entity.PaymentStatus;
 import com.olusegunlight.wallet.payment.provider.PaymentProvider;
@@ -17,11 +20,13 @@ public class PaymentCheckout {
     private final PaymentService paymentService;
     private final UserService userService;
     private final PaymentProvider provider;
+    private final LedgerGateway ledger;
 
-    public PaymentCheckout(PaymentService paymentService, UserService userService, PaymentProvider provider) {
+    public PaymentCheckout(PaymentService paymentService, UserService userService, PaymentProvider provider, LedgerGateway ledger) {
         this.paymentService = paymentService;
         this.userService = userService;
         this.provider = provider;
+        this.ledger = ledger;
     }
 
     public PaymentIntent start(String email, BigDecimal amount) {
@@ -34,10 +39,25 @@ public class PaymentCheckout {
 
     public PaymentIntent verify(String email, UUID paymentId) {
         PaymentIntent payment = paymentService.findMine(email, paymentId);
-        if (payment.getStatus() == PaymentStatus.SUCCESSFUL || payment.getStatus() == PaymentStatus.FAILED) {
+        if (payment.getStatus() == PaymentStatus.FAILED || payment.isCredited()) {
             return payment;
         }
-        ProviderPayment result = provider.findByReference(payment.getReference());
-        return paymentService.applyProviderResult(payment.getId(), result);
+        if (payment.getStatus() != PaymentStatus.SUCCESSFUL) {
+            ProviderPayment result = provider.findByReference(payment.getReference());
+            payment = paymentService.applyProviderResult(payment.getId(), result);
+        }
+        if (payment.getStatus() == PaymentStatus.SUCCESSFUL) {
+            payment = credit(email, payment);
+        }
+        return payment;
+    }
+
+    private PaymentIntent credit(String email, PaymentIntent payment) {
+        String walletId = userService.findByEmail(email).getLedgerAccountId();
+        if (walletId == null) {
+            throw new WalletNotFoundException();
+        }
+        ledger.deposit(walletId, payment.getAmount(), LedgerKeys.forPayment(payment.getReference()));
+        return paymentService.markCredited(payment.getId());
     }
 }

@@ -50,6 +50,9 @@ public class PaymentIntent {
     @Column(name = "checkout_url")
     private String checkoutUrl;
 
+    @Column(name = "credited_at")
+    private Instant creditedAt;
+
     @Version
     private long version;
 
@@ -83,6 +86,17 @@ public class PaymentIntent {
     public void cancel(Instant now) {
         moveTo(PaymentStatus.CANCELLED);
         this.completedAt = now;
+    }
+
+    public void markCredited(Instant now) {
+        if (status != PaymentStatus.SUCCESSFUL || creditedAt != null) {
+            throw new IllegalStateException("Payment " + id + " cannot be credited in state " + status);
+        }
+        this.creditedAt = now;
+    }
+
+    public boolean isCredited() {
+        return creditedAt != null;
     }
 
     private void moveTo(PaymentStatus next) {

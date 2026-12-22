@@ -90,6 +90,13 @@ public class PaymentService {
     }
 
     @Transactional
+    public PaymentIntent markCredited(UUID paymentId) {
+        PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
+        payment.markCredited(Instant.now(clock));
+        return payment;
+    }
+
+    @Transactional
     public int expireOverdue() {
         return payments.expireOverdue(Instant.now(clock));
     }

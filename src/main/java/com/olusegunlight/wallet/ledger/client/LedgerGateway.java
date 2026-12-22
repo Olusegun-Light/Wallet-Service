@@ -8,5 +8,7 @@ public interface LedgerGateway {
 
     LedgerBalance balanceOf(String accountId);
 
+    void deposit(String accountId, BigDecimal amount, String idempotencyKey);
+
     LedgerTransfer transfer(String fromAccountId, String toAccountId, BigDecimal amount, String idempotencyKey);
 }
