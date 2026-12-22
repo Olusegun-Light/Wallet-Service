@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.payment.service;
 
 import com.olusegunlight.wallet.payment.config.PaymentProperties;
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
+import com.olusegunlight.wallet.payment.entity.PaymentStatus;
 import com.olusegunlight.wallet.payment.provider.ProviderPayment;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.user.entity.UserAccount;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -76,6 +78,9 @@ public class PaymentService {
     @Transactional
     public PaymentIntent applyProviderResult(UUID paymentId, ProviderPayment result) {
         PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
+        if (payment.getStatus() == PaymentStatus.SUCCESSFUL || payment.getStatus() == PaymentStatus.FAILED) {
+            return payment;
+        }
         Instant now = Instant.now(clock);
         if (result.isSuccessful()) {
             if (payment.getAmount().compareTo(result.amount()) == 0 && "NGN".equals(result.currency())) {
@@ -92,12 +97,19 @@ public class PaymentService {
     @Transactional
     public PaymentIntent markCredited(UUID paymentId) {
         PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
-        payment.markCredited(Instant.now(clock));
+        if (!payment.isCredited()) {
+            payment.markCredited(Instant.now(clock));
+        }        payment.markCredited(Instant.now(clock));
         return payment;
     }
 
     @Transactional
     public int expireOverdue() {
         return payments.expireOverdue(Instant.now(clock));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<PaymentIntent> findByReference(String reference) {
+        return payments.findByReference(reference);
     }
 }

@@ -38,7 +38,14 @@ public class PaymentCheckout {
     }
 
     public PaymentIntent verify(String email, UUID paymentId) {
-        PaymentIntent payment = paymentService.findMine(email, paymentId);
+        return settle(paymentService.findMine(email, paymentId));
+    }
+
+    public void settleByReference(String reference) {
+        paymentService.findByReference(reference).ifPresent(this::settle);
+    }
+
+    private PaymentIntent settle(PaymentIntent payment) {
         if (payment.getStatus() == PaymentStatus.FAILED || payment.isCredited()) {
             return payment;
         }
@@ -47,13 +54,13 @@ public class PaymentCheckout {
             payment = paymentService.applyProviderResult(payment.getId(), result);
         }
         if (payment.getStatus() == PaymentStatus.SUCCESSFUL) {
-            payment = credit(email, payment);
+            payment = credit(payment);
         }
         return payment;
     }
 
-    private PaymentIntent credit(String email, PaymentIntent payment) {
-        String walletId = userService.findByEmail(email).getLedgerAccountId();
+    private PaymentIntent credit(PaymentIntent payment) {
+        String walletId = userService.findById(payment.getUserId()).getLedgerAccountId();
         if (walletId == null) {
             throw new WalletNotFoundException();
         }

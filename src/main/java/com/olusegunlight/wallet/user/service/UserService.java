@@ -52,6 +52,11 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    public UserAccount findById(UUID userId) {
+        return users.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+    }
+
+    @Transactional(readOnly = true)
     public UserAccount findByEmail(String email) {
         return users.findByEmail(email).orElseThrow(() -> new UsernameNotFoundException("No user with that email"));
     }

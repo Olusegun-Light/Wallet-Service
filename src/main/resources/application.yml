@@ -45,4 +45,5 @@ wallet:
   flutterwave:
     base-url: https://api.flutterwave.com
     secret-key: ${FLUTTERWAVE_SECRET_KEY:}
+    webhook-hash: ${FLUTTERWAVE_WEBHOOK_HASH:}
     redirect-url: http://localhost:8081/payment-return

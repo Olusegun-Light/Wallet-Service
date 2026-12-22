@@ -31,7 +31,7 @@ class FlutterwaveClientTest {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         client = new FlutterwaveClient(builder, new FlutterwaveProperties(URI.create("https://flw.test"),
-                "FLWSECK_TEST-secret", URI.create("https://wallet.test/return")));
+                "FLWSECK_TEST-secret", "hash", URI.create("https://wallet.test/return")));
     }
 
     @Test
@@ -87,8 +87,8 @@ class FlutterwaveClientTest {
 
     @Test
     void theSecretKeyNeverAppearsInToString() {
-        FlutterwaveProperties properties = new FlutterwaveProperties(URI.create("https://flw.test"),
-                "FLWSECK_TEST-secret", URI.create("https://wallet.test/return"));
+        FlutterwaveProperties properties = new FlutterwaveProperties(URI.create("https://flw.test"), "FLWSECK_TEST-secret", "hash",
+                URI.create("https://wallet.test/return"));
 
         assertThat(properties.toString()).doesNotContain("FLWSECK_TEST-secret");
     }
