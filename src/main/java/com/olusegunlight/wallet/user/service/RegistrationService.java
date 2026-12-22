@@ -8,6 +8,10 @@ import com.olusegunlight.wallet.user.entity.UserAccount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import com.olusegunlight.wallet.user.entity.Role;
+import com.olusegunlight.wallet.user.repository.UserAccountRepository;
+
+import java.util.List;
 
 @Service
 public class RegistrationService {
@@ -16,10 +20,12 @@ public class RegistrationService {
 
     private final UserService userService;
     private final LedgerGateway ledger;
+    private final UserAccountRepository users;
 
-    public RegistrationService(UserService userService, LedgerGateway ledger) {
+    public RegistrationService(UserService userService, LedgerGateway ledger, UserAccountRepository users) {
         this.userService = userService;
         this.ledger = ledger;
+        this.users = users;
     }
 
     public UserAccount register(RegisterRequest request) {
@@ -37,6 +43,21 @@ public class RegistrationService {
         if (user.getLedgerAccountId() == null) {
             openWallet(user);
         }
+    }
+
+    public int openMissingWallets() {
+        List<UserAccount> waiting = users.findTop50ByRoleAndLedgerAccountIdIsNullOrderByCreatedAtAsc(Role.CUSTOMER);
+        int opened = 0;
+        for (UserAccount user : waiting) {
+            try {
+                openWallet(user);
+                opened++;
+            } catch (LedgerUnavailableException ex) {
+                log.warn("Ledger still unavailable; {} customers still waiting for a wallet", waiting.size() - opened);
+                break;
+            }
+        }
+        return opened;
     }
 
     private UserAccount openWallet(UserAccount user) {

@@ -99,7 +99,7 @@ public class PaymentService {
         PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
         if (!payment.isCredited()) {
             payment.markCredited(Instant.now(clock));
-        }        payment.markCredited(Instant.now(clock));
+        }
         return payment;
     }
 
