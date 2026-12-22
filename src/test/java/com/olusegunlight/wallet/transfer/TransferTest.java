@@ -179,6 +179,24 @@ class TransferTest {
                 .hasPathSatisfying("$.sentToday", v -> v.assertThat().isEqualTo("0"));
     }
 
+    @Test
+    void aUuidIdempotencyKeyWorks() {
+        String ada = fundedCustomer("1000.00");
+
+        assertThat(send(accessToken(ada), UUID.randomUUID().toString(), customer(), "100.00"))
+                .hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    void anIdempotencyKeyLongerThan100CharactersIs400() {
+        String ada = fundedCustomer("1000.00");
+
+        assertThat(send(accessToken(ada), "k".repeat(101), customer(), "100.00"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_IDEMPOTENCY_KEY"));
+    }
+
     private MockMvcTester.MockMvcRequestBuilder send(String token, String key, String recipientEmail, String amount) {
         return mvc.post().uri("/api/v1/transfers")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

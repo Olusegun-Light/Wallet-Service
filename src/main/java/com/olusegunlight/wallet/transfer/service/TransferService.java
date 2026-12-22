@@ -37,8 +37,13 @@ public class TransferService {
         this.clock = clock;
     }
 
+    private static final int MAX_KEY_LENGTH = 100;
+
     @Audited(action = "TRANSFER_SEND")
     public SendResult send(String senderEmail, String idempotencyKey, SendMoneyRequest request) {
+        if (idempotencyKey.isBlank() || idempotencyKey.length() > MAX_KEY_LENGTH) {
+            throw new InvalidIdempotencyKeyException();
+        }
         UserAccount sender = users.findByEmail(senderEmail).orElseThrow(WalletNotFoundException::new);
         if (sender.getLedgerAccountId() == null) {
             throw new WalletNotFoundException();
