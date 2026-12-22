@@ -4,12 +4,12 @@ import com.olusegunlight.wallet.ledger.client.LedgerAccount;
 import com.olusegunlight.wallet.ledger.client.LedgerGateway;
 import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
+import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
+import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import com.olusegunlight.wallet.user.entity.Role;
-import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 
 import java.util.List;
 

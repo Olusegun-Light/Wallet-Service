@@ -39,8 +39,8 @@ wallet:
       tier-3:
         single: "1000000.00"
         daily: "5000000.00"
-    provisioning:
-      wallet-check: 5m
+  provisioning:
+    wallet-check: 5m
   payments:
     ttl: 30m
     expiry-check: 1m

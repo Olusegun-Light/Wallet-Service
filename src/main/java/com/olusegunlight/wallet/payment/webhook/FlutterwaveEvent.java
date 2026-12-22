@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record FlutterwaveEvent(String event, Data data) {
 
-    public boolean isChargeCompleted(){
+    public boolean isChargeCompleted() {
         return "charge.completed".equals(event) && data != null && data.txRef() != null;
     }
 
