@@ -14,6 +14,7 @@ import com.olusegunlight.wallet.payment.provider.PaymentProviderUnavailableExcep
 import com.olusegunlight.wallet.payment.service.PaymentNotFoundException;
 import com.olusegunlight.wallet.transfer.service.CannotSendToSelfException;
 import com.olusegunlight.wallet.transfer.service.IdempotencyKeyReusedException;
+import com.olusegunlight.wallet.transfer.service.InvalidIdempotencyKeyException;
 import com.olusegunlight.wallet.transfer.service.RecipientNotFoundException;
 import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
@@ -32,7 +33,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import com.olusegunlight.wallet.transfer.service.InvalidIdempotencyKeyException;
 
 import java.util.List;
 

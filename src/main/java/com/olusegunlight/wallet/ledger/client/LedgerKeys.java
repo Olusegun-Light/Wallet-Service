@@ -6,20 +6,20 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
 
-public class LedgerKeys {
+public final class LedgerKeys {
 
     private LedgerKeys() {
     }
 
-    public static String forTransfer(UUID senderId, String clintKey) {
-        return sha256Hex("transfer:" + senderId + ":" + clintKey);
+    public static String forTransfer(UUID senderId, String clientKey) {
+        return sha256Hex("transfer:" + senderId + ":" + clientKey);
     }
 
     public static String forPayment(String paymentReference) {
         return "payment:" + paymentReference;
     }
 
-    public static String sha256Hex(String value) {
+    private static String sha256Hex(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

@@ -42,11 +42,6 @@ class PaymentCheckoutTest {
     @Autowired
     FakePaymentProvider provider;
 
-    @AfterEach
-    void repairTheProvider() {
-        provider.repair();
-    }
-
     @Autowired
     InMemoryLedgerGateway ledger;
 
