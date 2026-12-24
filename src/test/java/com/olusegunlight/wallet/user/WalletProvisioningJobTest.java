@@ -14,7 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.time.Duration;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,9 +37,13 @@ class WalletProvisioningJobTest {
     @Autowired
     InMemoryLedgerGateway ledger;
 
+    @Autowired
+    StringRedisTemplate redis;
+
     @AfterEach
     void repairTheLedger() {
         ledger.repair();
+        redis.delete("lock:wallet-provisioning");
     }
 
     @Test
@@ -72,6 +78,21 @@ class WalletProvisioningJobTest {
         job.openMissingWallets();
 
         assertThat(walletOf(ops)).isNull();
+    }
+
+    @Test
+    void whileAnotherInstanceHoldsTheLockThisOneSkipsTheRun() {
+        ledger.breakWith(new LedgerUnavailableException("ledger down"));
+        UserAccount ada = register();
+        ledger.repair();
+        redis.opsForValue().set("lock:wallet-provisioning", "another-instance", Duration.ofMinutes(1));
+
+        job.openMissingWallets();
+        assertThat(walletOf(ada)).isNull();
+
+        redis.delete("lock:wallet-provisioning");
+        job.openMissingWallets();
+        assertThat(walletOf(ada)).isNotNull();
     }
 
     private UserAccount register() {

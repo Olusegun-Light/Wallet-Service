@@ -34,7 +34,7 @@ public class TransferService {
 
     public TransferService(UserAccountRepository users, TransferRepository transfers,
                            TransferReservations reservations, LedgerGateway ledger,
-                           FixedWindowRateLimiter rateLimiter, TransferRateProperties rate,Clock clock) {
+                           FixedWindowRateLimiter rateLimiter, TransferRateProperties rate, Clock clock) {
         this.users = users;
         this.transfers = transfers;
         this.reservations = reservations;
