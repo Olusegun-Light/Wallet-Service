@@ -71,6 +71,7 @@ class PaymentTest {
     @AfterEach
     void resetTheClock() {
         clock.reset();
+        redis.delete("lock:payment-expiry");
     }
 
     @Test
