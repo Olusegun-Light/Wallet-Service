@@ -29,8 +29,8 @@ public class OutboxService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void enqueue(String type, UUID aggregateID) {
-        events.save(new OutboxEvent(type, aggregateID, Instant.now(clock)));
+    public void enqueue(String type, UUID aggregateId) {
+        events.save(new OutboxEvent(type, aggregateId, Instant.now(clock)));
     }
 
     @Transactional

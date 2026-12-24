@@ -1,5 +1,6 @@
 package com.olusegunlight.wallet.payment.service;
 
+import com.olusegunlight.wallet.outbox.service.OutboxService;
 import com.olusegunlight.wallet.payment.config.PaymentProperties;
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
 import com.olusegunlight.wallet.payment.entity.PaymentStatus;
@@ -9,7 +10,6 @@ import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.service.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.olusegunlight.wallet.outbox.service.OutboxService;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -43,7 +43,7 @@ public class PaymentService {
         return payments.save(new PaymentIntent(user.getId(), amount, reference, now, now.plus(properties.ttl())));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public PaymentIntent findById(UUID paymentId) {
         return payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
     }
@@ -121,7 +121,7 @@ public class PaymentService {
         return payments.findByReference(reference);
     }
 
-    public void succeed(PaymentIntent payment, Instant now) {
+    private void succeed(PaymentIntent payment, Instant now) {
         payment.succeed(now);
         outbox.enqueue(CreditPaymentHandler.TYPE, payment.getId());
     }

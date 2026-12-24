@@ -29,7 +29,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final OutboxService outbox;
 
-    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder,  OutboxService outbox) {
+    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder, OutboxService outbox) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.outbox = outbox;

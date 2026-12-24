@@ -6,5 +6,5 @@ public interface OutboxHandler {
 
     String type();
 
-    void handle(UUID aggregateID);
+    void handle(UUID aggregateId);
 }
