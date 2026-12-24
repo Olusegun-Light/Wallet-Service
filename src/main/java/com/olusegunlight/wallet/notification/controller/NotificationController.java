@@ -1,5 +1,6 @@
-package com.olusegunlight.wallet.notification.dto;
+package com.olusegunlight.wallet.notification.controller;
 
+import com.olusegunlight.wallet.notification.dto.NotificationResponse;
 import com.olusegunlight.wallet.notification.service.NotificationService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;

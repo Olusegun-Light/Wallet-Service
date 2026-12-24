@@ -5,7 +5,6 @@ import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -29,7 +28,7 @@ public class EventPublisher {
                     return message;
                 }, correlation);
         CorrelationData.Confirm confirm = awaitConfirm(correlation);
-        if(!confirm.ack()) {
+        if (!confirm.ack()) {
             throw new EventPublishException("Broker refused " + messageId + ": " + confirm.reason());
         }
 

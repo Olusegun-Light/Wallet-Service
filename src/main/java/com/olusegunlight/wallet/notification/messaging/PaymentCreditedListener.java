@@ -20,10 +20,10 @@ public class PaymentCreditedListener {
     }
 
     @RabbitListener(queues = MessagingConfig.NOTIFICATIONS_QUEUE)
-    public void onPaymentCreated(PaymentCreditedMessage message,
+    public void onPaymentCredited(PaymentCreditedMessage message,
                                  @Header(AmqpHeaders.MESSAGE_ID) String messageId) {
         try {
-            notificationService.recordPaymentCreated(messageId, message);
+            notificationService.recordPaymentCredited(messageId, message);
         } catch (UserNotFoundException ex) {
             throw new AmqpRejectAndDontRequeueException("Unknown user " + message.userId(), ex);
         }

@@ -22,7 +22,7 @@ public class MessagingConfig {
     public static final String DEAD_LETTER_EXCHANGE = "wallet.events.dlx";
     public static final String NOTIFICATIONS_QUEUE = "wallet.notifications";
     public static final String NOTIFICATIONS_DLQ = "wallet.notifications.dlq";
-    public static final String PAYMENT_CREDITED = "payment.creadited";
+    public static final String PAYMENT_CREDITED = "payment.credited";
 
     @Bean
     TopicExchange eventsExchange() {
@@ -48,12 +48,12 @@ public class MessagingConfig {
     }
 
     @Bean
-    Binding notificationsBinding(Queue  notificationsQueue, TopicExchange eventsExchange) {
+    Binding notificationsBinding(Queue notificationsQueue, TopicExchange eventsExchange) {
         return BindingBuilder.bind(notificationsQueue).to(eventsExchange).with(PAYMENT_CREDITED);
     }
 
     @Bean
-    Binding notifiationsDeadLetterBinding(Queue notificationsDeadLetterQueue, DirectExchange deadLetterExchange) {
+    Binding notificationsDeadLetterBinding(Queue notificationsDeadLetterQueue, DirectExchange deadLetterExchange) {
         return BindingBuilder.bind(notificationsDeadLetterQueue).to(deadLetterExchange).with(NOTIFICATIONS_DLQ);
     }
 

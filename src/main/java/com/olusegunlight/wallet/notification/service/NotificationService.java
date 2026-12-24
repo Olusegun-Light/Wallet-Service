@@ -34,9 +34,9 @@ public class NotificationService {
     }
 
     @Transactional
-    public void recordPaymentCreated(String messageId, PaymentCreditedMessage message) {
+    public void recordPaymentCredited(String messageId, PaymentCreditedMessage message) {
         if (notifications.existsByMessageId(messageId)) {
-            log.info("Ignore duplicate message {}", messageId);
+            log.info("Ignoring duplicate message {}", messageId);
             return;
         }
         userService.findById(message.userId());
