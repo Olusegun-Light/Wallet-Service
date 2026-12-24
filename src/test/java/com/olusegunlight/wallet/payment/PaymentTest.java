@@ -6,6 +6,7 @@ import com.olusegunlight.wallet.config.SchedulingConfig;
 import com.olusegunlight.wallet.payment.entity.IllegalPaymentTransitionException;
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
 import com.olusegunlight.wallet.payment.entity.PaymentStatus;
+import com.olusegunlight.wallet.payment.job.PaymentExpiryJob;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.payment.service.PaymentService;
 import com.olusegunlight.wallet.support.MutableClock;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -51,6 +53,12 @@ class PaymentTest {
 
     @Autowired
     MutableClock clock;
+
+    @Autowired
+    PaymentExpiryJob expiryJob;
+
+    @Autowired
+    StringRedisTemplate redis;
 
     @Autowired
     ApplicationContext context;
@@ -108,6 +116,20 @@ class PaymentTest {
 
         clock.setTo(NOON.plus(Duration.ofMinutes(30)));
         paymentService.expireOverdue();
+        assertThat(statusOf(paymentId)).isEqualTo(PaymentStatus.EXPIRED);
+    }
+
+    @Test
+    void theExpiryJobSkipsItsRunWhileAnotherInstanceHoldsTheLock() {
+        UUID paymentId = paymentIdOf(start(accessToken(customer()), "5000.00"));
+        clock.setTo(NOON.plus(Duration.ofHours(1)));
+        redis.opsForValue().set("lock:payment-expiry", "another-instance", Duration.ofMinutes(1));
+
+        expiryJob.expireOverduePayments();
+        assertThat(statusOf(paymentId)).isEqualTo(PaymentStatus.PENDING);
+
+        redis.delete("lock:payment-expiry");
+        expiryJob.expireOverduePayments();
         assertThat(statusOf(paymentId)).isEqualTo(PaymentStatus.EXPIRED);
     }
 
