@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.user.service;
 
 import com.olusegunlight.wallet.audit.annotation.Audited;
 import com.olusegunlight.wallet.common.security.Requester;
+import com.olusegunlight.wallet.outbox.service.OutboxService;
 import com.olusegunlight.wallet.user.dto.RegisterRequest;
 import com.olusegunlight.wallet.user.dto.UpdateProfileRequest;
 import com.olusegunlight.wallet.user.entity.Role;
@@ -26,10 +27,12 @@ public class UserService {
 
     private final UserAccountRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final OutboxService outbox;
 
-    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder) {
+    public UserService(UserAccountRepository users, PasswordEncoder passwordEncoder,  OutboxService outbox) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -41,7 +44,9 @@ public class UserService {
         UserAccount user = new UserAccount(email, passwordEncoder.encode(request.password()),
                 request.fullName().strip(), Role.CUSTOMER);
         try {
-            return users.saveAndFlush(user);
+            UserAccount saved = users.saveAndFlush(user);
+            outbox.enqueue(OpenWalletHandler.TYPE, saved.getId());
+            return saved;
         } catch (DataIntegrityViolationException ex) {
             if (ex.getCause() instanceof ConstraintViolationException cve
                     && EMAIL_UNIQUE_INDEX.equals(cve.getConstraintName())) {
