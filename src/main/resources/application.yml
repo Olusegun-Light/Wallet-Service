@@ -19,6 +19,22 @@ spring:
       read-timeout: 10s
   config:
     import: optional:file:.env[.properties]
+  rabbitmq:
+    host: localhost
+    port: 5673
+    username: wallet
+    password: wallet
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: 2
+          initial-interval: 1s
 
 wallet:
   jwt:

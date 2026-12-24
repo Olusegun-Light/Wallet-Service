@@ -4,6 +4,7 @@ import com.olusegunlight.wallet.outbox.service.OutboxService;
 import com.olusegunlight.wallet.payment.config.PaymentProperties;
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
 import com.olusegunlight.wallet.payment.entity.PaymentStatus;
+import com.olusegunlight.wallet.payment.messaging.PaymentCreditedPublisher;
 import com.olusegunlight.wallet.payment.provider.ProviderPayment;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.user.entity.UserAccount;
@@ -107,6 +108,7 @@ public class PaymentService {
         PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
         if (!payment.isCredited()) {
             payment.markCredited(Instant.now(clock));
+            outbox.enqueue(PaymentCreditedPublisher.TYPE, payment.getId());
         }
         return payment;
     }
