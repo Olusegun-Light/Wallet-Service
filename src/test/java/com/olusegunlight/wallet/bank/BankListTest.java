@@ -19,6 +19,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import com.olusegunlight.wallet.user.entity.Role;
+import com.olusegunlight.wallet.user.entity.UserAccount;
+import com.olusegunlight.wallet.user.repository.UserAccountRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -44,6 +48,12 @@ class BankListTest {
 
     @Autowired
     StringRedisTemplate redis;
+
+    @Autowired
+    UserAccountRepository users;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void startWithAnEmptyCache() {
@@ -91,6 +101,33 @@ class BankListTest {
     @Test
     void theBankListNeedsALogin() {
         assertThat(mvc.get().uri("/api/v1/banks")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void opsCanForceAFreshBankList() {
+        String customerToken = accessToken(customer());
+        int callsBefore = provider.bankListCalls();
+        banks(customerToken).exchange();
+
+        assertThat(mvc.post().uri("/api/v1/admin/banks/refresh")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(Role.OPS)))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        banks(customerToken).exchange();
+
+        assertThat(provider.bankListCalls() - callsBefore).isEqualTo(2);
+    }
+
+    @Test
+    void customersCannotRefreshTheBankList() {
+        assertThat(mvc.post().uri("/api/v1/admin/banks/refresh")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(customer())))
+                .hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    private String tokenFor(Role role) {
+        String email = role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
+        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
+        return accessToken(email);
     }
 
     private MockMvcTester.MockMvcRequestBuilder banks(String token) {
