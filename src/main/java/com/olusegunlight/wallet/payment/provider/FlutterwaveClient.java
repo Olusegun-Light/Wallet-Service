@@ -9,6 +9,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.function.Supplier;
 
 @Component
@@ -51,6 +52,17 @@ public class FlutterwaveClient implements PaymentProvider {
         return new ProviderPayment(data.txRef(), data.status(), data.amount(), data.currency());
     }
 
+    @Override
+    public List<Bank> listBanks(String country) {
+        BanksResponse response = call(() -> http.get()
+                .uri("/v3/banks/{country}", country)
+                .retrieve()
+                .body(BanksResponse.class));
+        return response.data().stream()
+                .map(bank -> new Bank(bank.code(), bank.name()))
+                .toList();
+    }
+
     private static <T> T call(Supplier<T> request) {
         try {
             return request.get();
@@ -81,5 +93,11 @@ public class FlutterwaveClient implements PaymentProvider {
         record Data(long id, @JsonProperty("tx_ref") String txRef, String status, BigDecimal amount,
                     String currency) {
         }
+    }
+
+    record BanksResponse(String status, List<BankData> data) {
+    }
+
+    record BankData(long id, String code, String name) {
     }
 }
