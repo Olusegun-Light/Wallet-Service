@@ -41,6 +41,12 @@ wallet:
         daily: "5000000.00"
   provisioning:
     wallet-check: 5m
+  outbox:
+    poll-interval: 5s
+    batch-size: 20
+    max-attempts: 10
+    retry-delay: 30s
+    lease: 1m
   payments:
     ttl: 30m
     expiry-check: 1m

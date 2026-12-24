@@ -45,6 +45,13 @@ public class PaymentCheckout {
         paymentService.findByReference(reference).ifPresent(this::settle);
     }
 
+    public void creditIfDue(UUID paymentId) {
+        PaymentIntent payment = paymentService.findById(paymentId);
+        if (payment.getStatus() == PaymentStatus.SUCCESSFUL && !payment.isCredited()) {
+            credit(payment);
+        }
+    }
+
     private PaymentIntent settle(PaymentIntent payment) {
         if (payment.getStatus() == PaymentStatus.FAILED || payment.isCredited()) {
             return payment;

@@ -9,6 +9,7 @@ import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.service.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.olusegunlight.wallet.outbox.service.OutboxService;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -22,13 +23,15 @@ public class PaymentService {
     private final PaymentIntentRepository payments;
     private final UserService userService;
     private final PaymentProperties properties;
+    private final OutboxService outbox;
     private final Clock clock;
 
     public PaymentService(PaymentIntentRepository payments, UserService userService, PaymentProperties properties,
-                          Clock clock) {
+                          OutboxService outbox, Clock clock) {
         this.payments = payments;
         this.userService = userService;
         this.properties = properties;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -38,6 +41,11 @@ public class PaymentService {
         Instant now = Instant.now(clock);
         String reference = "pay_" + UUID.randomUUID().toString().replace("-", "");
         return payments.save(new PaymentIntent(user.getId(), amount, reference, now, now.plus(properties.ttl())));
+    }
+
+    @Transactional
+    public PaymentIntent findById(UUID paymentId) {
+        return payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
     }
 
     @Transactional(readOnly = true)
@@ -57,7 +65,7 @@ public class PaymentService {
     @Transactional
     public PaymentIntent markSuccessful(UUID paymentId) {
         PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
-        payment.succeed(Instant.now(clock));
+        succeed(payment, Instant.now(clock));
         return payment;
     }
 
@@ -84,7 +92,7 @@ public class PaymentService {
         Instant now = Instant.now(clock);
         if (result.isSuccessful()) {
             if (payment.getAmount().compareTo(result.amount()) == 0 && "NGN".equals(result.currency())) {
-                payment.succeed(now);
+                succeed(payment, now);
             } else {
                 payment.fail("AMOUNT_MISMATCH", now);
             }
@@ -111,5 +119,10 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public Optional<PaymentIntent> findByReference(String reference) {
         return payments.findByReference(reference);
+    }
+
+    public void succeed(PaymentIntent payment, Instant now) {
+        payment.succeed(now);
+        outbox.enqueue(CreditPaymentHandler.TYPE, payment.getId());
     }
 }
