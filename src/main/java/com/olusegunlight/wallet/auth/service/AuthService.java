@@ -19,14 +19,17 @@ public class AuthService {
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
     private final LoginThrottle loginThrottle;
+    private final GoogleLoginCodes googleLoginCodes;
 
     public AuthService(AuthenticationManager authenticationManager, UserDetailsService userDetailsService,
-                       TokenService tokenService, RefreshTokenService refreshTokenService, LoginThrottle loginThrottle) {
+                       TokenService tokenService, RefreshTokenService refreshTokenService, LoginThrottle loginThrottle,
+                       GoogleLoginCodes googleLoginCodes) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.tokenService = tokenService;
         this.refreshTokenService = refreshTokenService;
         this.loginThrottle = loginThrottle;
+        this.googleLoginCodes = googleLoginCodes;
     }
 
     public TokenResponse login(String email, String password) {
@@ -41,6 +44,14 @@ public class AuthService {
         }
         loginThrottle.reset(email);
         return tokensFor(authentication, refreshTokenService.issue(authentication.getName()));
+    }
+
+    public TokenResponse exchangeGoogleCode(String code) {
+        String email = googleLoginCodes.redeem(code);
+        UserDetails user = userDetailsService.loadUserByUsername(email);
+        Authentication authentication =
+                UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
+        return tokensFor(authentication, refreshTokenService.issue(email));
     }
 
     public TokenResponse refresh(String refreshToken) {

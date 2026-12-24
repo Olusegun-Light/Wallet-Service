@@ -1,5 +1,6 @@
 package com.olusegunlight.wallet.common.exception;
 
+import com.olusegunlight.wallet.auth.service.InvalidLoginCodeException;
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
 import com.olusegunlight.wallet.auth.service.TooManyLoginAttemptsException;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
@@ -95,6 +96,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
                 .body(problem);
+    }
+
+    @ExceptionHandler(InvalidLoginCodeException.class)
+    ProblemDetail handleInvalidLoginCode(InvalidLoginCodeException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+        problem.setTitle("Invalid sign-in code");
+        problem.setProperty("code", "INVALID_LOGIN_CODE");
+        return problem;
     }
 
     @ExceptionHandler(TooManyTransfersException.class)

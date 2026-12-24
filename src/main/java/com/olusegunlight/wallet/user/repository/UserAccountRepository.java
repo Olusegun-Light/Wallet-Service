@@ -19,6 +19,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
 
     Optional<UserAccount> findByIdAndEmail(UUID userId, String email);
 
+    Optional<UserAccount> findByGoogleSubject(String googleSubject);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UserAccount u where u.id = :id")
     Optional<UserAccount> findByIdForUpdate(UUID id);

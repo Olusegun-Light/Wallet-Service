@@ -56,6 +56,29 @@ public class UserService {
         }
     }
 
+    @Transactional
+    public UserAccount signInWithGoogle(String subject, String email, String fullName) {
+        Optional<UserAccount> linked = users.findByGoogleSubject(subject);
+        if (linked.isPresent()) {
+            return linked.get();
+        }
+        Optional<UserAccount> sameEmail = users.findByEmail(normalise(email));
+        if (sameEmail.isPresent()) {
+            UserAccount user = sameEmail.get();
+            if (user.getGoogleSubject() != null) {
+                throw new GoogleSignInException("google_account_mismatch");
+            }
+            user.linkGoogle(subject);
+            return user;
+        }
+        String unusablePassword = passwordEncoder.encode(UUID.randomUUID().toString());
+        UserAccount user = new UserAccount(normalise(email), unusablePassword, fullName, Role.CUSTOMER);
+        user.linkGoogle(subject);
+        UserAccount saved = users.saveAndFlush(user);
+        outbox.enqueue(OpenWalletHandler.TYPE, saved.getId());
+        return saved;
+    }
+
     @Transactional(readOnly = true)
     public UserAccount findById(UUID userId) {
         return users.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));

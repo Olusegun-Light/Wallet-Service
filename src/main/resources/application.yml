@@ -19,6 +19,14 @@ spring:
       read-timeout: 10s
   config:
     import: optional:file:.env[.properties]
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:}
+            client-secret: ${GOOGLE_CLIENT_SECRET:}
+            scope: openid, email, profile
   rabbitmq:
     host: localhost
     port: 5673
@@ -83,3 +91,6 @@ wallet:
     secret-key: ${FLUTTERWAVE_SECRET_KEY:}
     webhook-hash: ${FLUTTERWAVE_WEBHOOK_HASH:}
     redirect-url: http://localhost:8081/payment-return
+  google:
+    success-redirect: http://localhost:3000/auth/google/callback
+    failure-redirect: http://localhost:3000/auth/google/error

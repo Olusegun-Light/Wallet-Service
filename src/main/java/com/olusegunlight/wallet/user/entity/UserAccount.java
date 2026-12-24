@@ -43,6 +43,9 @@ public class UserAccount {
     @Column(name = "kyc_tier", nullable = false)
     private KycTier kycTier;
 
+    @Column(name = "google_subject")
+    private String googleSubject;
+
     protected UserAccount() {}
 
     public UserAccount(String email, String passwordHash, String fullName, Role role) {
@@ -100,6 +103,14 @@ public class UserAccount {
 
     public void rename(String newFullName) {
         this.fullName = newFullName;
+    }
+
+    public void linkGoogle(String subject) {
+        this.googleSubject = subject;
+    }
+
+    public String getGoogleSubject() {
+        return googleSubject;
     }
 
     public void changeRole(Role newRole) {
