@@ -2,10 +2,12 @@ package com.olusegunlight.wallet.transfer.service;
 
 import com.olusegunlight.wallet.audit.annotation.Audited;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
+import com.olusegunlight.wallet.common.ratelimit.FixedWindowRateLimiter;
 import com.olusegunlight.wallet.ledger.client.LedgerGateway;
 import com.olusegunlight.wallet.ledger.client.LedgerKeys;
 import com.olusegunlight.wallet.ledger.client.LedgerRejectedException;
 import com.olusegunlight.wallet.ledger.client.LedgerTransfer;
+import com.olusegunlight.wallet.transfer.config.TransferRateProperties;
 import com.olusegunlight.wallet.transfer.dto.SendMoneyRequest;
 import com.olusegunlight.wallet.transfer.entity.Transfer;
 import com.olusegunlight.wallet.transfer.entity.TransferStatus;
@@ -26,14 +28,19 @@ public class TransferService {
     private final TransferRepository transfers;
     private final TransferReservations reservations;
     private final LedgerGateway ledger;
+    private final FixedWindowRateLimiter rateLimiter;
+    private final TransferRateProperties rate;
     private final Clock clock;
 
     public TransferService(UserAccountRepository users, TransferRepository transfers,
-                           TransferReservations reservations, LedgerGateway ledger, Clock clock) {
+                           TransferReservations reservations, LedgerGateway ledger,
+                           FixedWindowRateLimiter rateLimiter, TransferRateProperties rate,Clock clock) {
         this.users = users;
         this.transfers = transfers;
         this.reservations = reservations;
         this.ledger = ledger;
+        this.rateLimiter = rateLimiter;
+        this.rate = rate;
         this.clock = clock;
     }
 
@@ -47,6 +54,9 @@ public class TransferService {
         UserAccount sender = users.findByEmail(senderEmail).orElseThrow(WalletNotFoundException::new);
         if (sender.getLedgerAccountId() == null) {
             throw new WalletNotFoundException();
+        }
+        if (!rateLimiter.tryAcquire("transfers:" + sender.getId(), rate.maxPerWindow(), rate.window())) {
+            throw new TooManyTransfersException(rate.window().toSeconds());
         }
         UserAccount recipient = users.findByEmail(request.recipientEmail().strip().toLowerCase(Locale.ROOT))
                 .filter(user -> user.getLedgerAccountId() != null)

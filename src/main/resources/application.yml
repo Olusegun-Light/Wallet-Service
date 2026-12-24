@@ -50,6 +50,9 @@ wallet:
   login-throttle:
     max-failures: 5
     window: 15m
+  transfers:
+    max-per-window: 10
+    window: 1m
   ledger:
     base-url: http://localhost:8080
   limits:

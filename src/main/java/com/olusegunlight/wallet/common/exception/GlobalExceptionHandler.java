@@ -17,6 +17,7 @@ import com.olusegunlight.wallet.transfer.service.CannotSendToSelfException;
 import com.olusegunlight.wallet.transfer.service.IdempotencyKeyReusedException;
 import com.olusegunlight.wallet.transfer.service.InvalidIdempotencyKeyException;
 import com.olusegunlight.wallet.transfer.service.RecipientNotFoundException;
+import com.olusegunlight.wallet.transfer.service.TooManyTransfersException;
 import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.EmailAlreadyRegisteredException;
 import com.olusegunlight.wallet.user.service.UserNotFoundException;
@@ -91,6 +92,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
         problem.setTitle("Too many login attempts");
         problem.setProperty("code", "TOO_MANY_LOGIN_ATTEMPTS");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(problem);
+    }
+
+    @ExceptionHandler(TooManyTransfersException.class)
+    ResponseEntity<ProblemDetail> handleTooManyTransfers(TooManyTransfersException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        problem.setTitle("Too many transfers");
+        problem.setProperty("code", "TOO_MANY_TRANSFERS");
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
                 .body(problem);

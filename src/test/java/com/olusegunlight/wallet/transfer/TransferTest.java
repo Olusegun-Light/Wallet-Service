@@ -197,6 +197,34 @@ class TransferTest {
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_IDEMPOTENCY_KEY"));
     }
 
+    @Test
+    void theEleventhTransferInAMinuteIsRefused() {
+        String ada = fundedCustomer("1000.00");
+        String bola = customer();
+        String token = accessToken(ada);
+        for (int i = 1; i <= 10; i++) {
+            assertThat(send(token, "rate-" + i, bola, "1.00")).hasStatus(HttpStatus.CREATED);
+        }
+
+        assertThat(send(token, "rate-11", bola, "1.00"))
+                .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .hasHeader(HttpHeaders.RETRY_AFTER, "60")
+                .bodyJson()
+                .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("TOO_MANY_TRANSFERS"));
+    }
+
+    @Test
+    void oneCustomersLimitDoesNotAffectAnother() {
+        String ada = fundedCustomer("1000.00");
+        String bola = fundedCustomer("1000.00");
+        String adaToken = accessToken(ada);
+        for (int i = 1; i <= 11; i++) {
+            send(adaToken, "flood-" + i, bola, "1.00").exchange();
+        }
+
+        assertThat(send(accessToken(bola), "calm-1", ada, "1.00")).hasStatus(HttpStatus.CREATED);
+    }
+
     private MockMvcTester.MockMvcRequestBuilder send(String token, String key, String recipientEmail, String amount) {
         return mvc.post().uri("/api/v1/transfers")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
