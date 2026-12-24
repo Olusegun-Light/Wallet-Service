@@ -1,6 +1,7 @@
 package com.olusegunlight.wallet.common.exception;
 
 import com.olusegunlight.wallet.auth.service.InvalidRefreshTokenException;
+import com.olusegunlight.wallet.auth.service.TooManyLoginAttemptsException;
 import com.olusegunlight.wallet.balance.service.WalletNotFoundException;
 import com.olusegunlight.wallet.kyc.entity.CannotApproveOwnRequestException;
 import com.olusegunlight.wallet.kyc.entity.RequestAlreadyDecidedException;
@@ -82,6 +83,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setProperty("code", "LEDGER_UNAVAILABLE");
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(problem);
+    }
+
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    ResponseEntity<ProblemDetail> handleTooManyLoginAttempts(TooManyLoginAttemptsException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        problem.setTitle("Too many login attempts");
+        problem.setProperty("code", "TOO_MANY_LOGIN_ATTEMPTS");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
                 .body(problem);
     }
 

@@ -35,12 +35,21 @@ spring:
           enabled: true
           max-retries: 2
           initial-interval: 1s
+  data:
+    redis:
+      host: localhost
+      port: 6380
+      timeout: 500ms
+      connect-timeout: 500ms
 
 wallet:
   jwt:
     issuer: wallet-service
     access-token-ttl: 15m
     refresh-token-ttl: 7d
+  login-throttle:
+    max-failures: 5
+    window: 15m
   ledger:
     base-url: http://localhost:8080
   limits:

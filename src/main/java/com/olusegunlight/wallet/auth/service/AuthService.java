@@ -6,6 +6,7 @@ import com.olusegunlight.wallet.auth.service.TokenService.AccessToken;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
@@ -17,18 +18,28 @@ public class AuthService {
     private final UserDetailsService userDetailsService;
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
+    private final LoginThrottle loginThrottle;
 
     public AuthService(AuthenticationManager authenticationManager, UserDetailsService userDetailsService,
-                       TokenService tokenService, RefreshTokenService refreshTokenService) {
+                       TokenService tokenService, RefreshTokenService refreshTokenService, LoginThrottle loginThrottle) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.tokenService = tokenService;
         this.refreshTokenService = refreshTokenService;
+        this.loginThrottle = loginThrottle;
     }
 
     public TokenResponse login(String email, String password) {
-        Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(email, password));
+        loginThrottle.checkAllowed(email);
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, password));
+        } catch (AuthenticationException ex) {
+            loginThrottle.recordFailure(email);
+            throw ex;
+        }
+        loginThrottle.reset(email);
         return tokensFor(authentication, refreshTokenService.issue(authentication.getName()));
     }
 
