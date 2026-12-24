@@ -60,11 +60,11 @@ public class UserService {
     public UserAccount signInWithGoogle(String subject, String email, String fullName) {
         Optional<UserAccount> linked = users.findByGoogleSubject(subject);
         if (linked.isPresent()) {
-            return linked.get();
+            return requireCustomer(linked.get());
         }
         Optional<UserAccount> sameEmail = users.findByEmail(normalise(email));
         if (sameEmail.isPresent()) {
-            UserAccount user = sameEmail.get();
+            UserAccount user = requireCustomer(sameEmail.get());
             if (user.getGoogleSubject() != null) {
                 throw new GoogleSignInException("google_account_mismatch");
             }
@@ -121,6 +121,13 @@ public class UserService {
             throw new CannotChangeOwnRoleException();
         }
         user.changeRole(newRole);
+        return user;
+    }
+
+    private static UserAccount requireCustomer(UserAccount user) {
+        if (user.getRole() != Role.CUSTOMER) {
+            throw new GoogleSignInException("staff_must_use_password");
+        }
         return user;
     }
 

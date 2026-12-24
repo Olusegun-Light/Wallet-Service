@@ -127,6 +127,30 @@ class GoogleSignInTest {
     }
 
     @Test
+    void staffCannotSignInWithGoogle() throws Exception {
+        String email = "ops-" + UUID.randomUUID() + "@gmail.com";
+        users.save(new UserAccount(email, passwordEncoder.encode("correct-horse-battery"), "Ops Person", Role.OPS));
+
+        String redirect = signInAs("google-" + UUID.randomUUID(), email, true);
+
+        assertThat(redirect).isEqualTo("http://localhost:3000/auth/google/error?error=staff_must_use_password");
+        assertThat(users.findByEmail(email).orElseThrow().getGoogleSubject()).isNull();
+    }
+
+    @Test
+    void aCustomerPromotedToStaffLosesGoogleSignIn() throws Exception {
+        String subject = "google-" + UUID.randomUUID();
+        signInAs(subject, "cara-" + UUID.randomUUID() + "@gmail.com", true);
+        UserAccount cara = users.findByGoogleSubject(subject).orElseThrow();
+        cara.changeRole(Role.ADMIN);
+        users.save(cara);
+
+        String redirect = signInAs(subject, cara.getEmail(), true);
+
+        assertThat(redirect).endsWith("error=staff_must_use_password");
+    }
+
+    @Test
     void anUnknownCodeIsRejected() {
         assertThat(exchange("not-a-real-code")).hasStatus(HttpStatus.UNAUTHORIZED);
     }
