@@ -20,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -108,6 +109,38 @@ class PaymentNotificationTest {
         assertThatThrownBy(() -> publisher.publish("nobody.listens", "test:" + UUID.randomUUID(), "hello"))
                 .isInstanceOf(EventPublishException.class)
                 .hasMessageContaining("No queue is bound");
+    }
+
+    @Test
+    void customersSeeOnlyTheirOwnNotificationsNewestFirst() {
+        String ada = customer();
+        String bola = customer();
+        UUID adaId = userIdOf(ada);
+        publisher.publish(MessagingConfig.PAYMENT_CREDITED, "payment.credited:" + UUID.randomUUID(),
+                new PaymentCreditedMessage(UUID.randomUUID(), adaId, "100.00"));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> notifications.findByUserIdOrderByCreatedAtDesc(adaId).size() == 1);
+        publisher.publish(MessagingConfig.PAYMENT_CREDITED, "payment.credited:" + UUID.randomUUID(),
+                new PaymentCreditedMessage(UUID.randomUUID(), adaId, "200.00"));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> notifications.findByUserIdOrderByCreatedAtDesc(adaId).size() == 2);
+
+        assertThat(mvc.get().uri("/api/v1/me/notifications")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(ada)))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.length()", length -> assertThat(length).isEqualTo(2))
+                .hasPathSatisfying("$[0].text", text -> assertThat(text).isEqualTo("NGN 200.00 was added to your wallet"));
+        assertThat(mvc.get().uri("/api/v1/me/notifications")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(bola)))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.length()", length -> assertThat(length).isEqualTo(0));
+    }
+
+    @Test
+    void notificationsNeedALogin() {
+        assertThat(mvc.get().uri("/api/v1/me/notifications")).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     private void payAndConfirm(String email) {

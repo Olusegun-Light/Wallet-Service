@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class NotificationService {
@@ -25,6 +26,11 @@ public class NotificationService {
         this.notifications = notifications;
         this.userService = userService;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Notification> findMine(String email) {
+        return notifications.findByUserIdOrderByCreatedAtDesc(userService.findByEmail(email).getId());
     }
 
     @Transactional
