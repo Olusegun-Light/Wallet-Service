@@ -1,12 +1,11 @@
 package com.olusegunlight.wallet.audit;
 
-import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
 import com.olusegunlight.wallet.audit.entity.AuditEvent;
 import com.olusegunlight.wallet.audit.entity.AuditEvent.Outcome;
 import com.olusegunlight.wallet.audit.repository.AuditEventRepository;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.Role;
-import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import com.olusegunlight.wallet.user.service.CannotChangeOwnRoleException;
 import com.olusegunlight.wallet.user.service.UserService;
@@ -23,7 +22,6 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,10 +33,11 @@ import static org.assertj.core.api.Assertions.tuple;
 @Import(TestcontainersConfiguration.class)
 class AuditTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     UserAccountRepository users;
@@ -57,10 +56,10 @@ class AuditTest {
 
     @Test
     void aSuccessfulRoleChangeIsAudited() {
-        String admin = staff(Role.ADMIN);
-        String customerId = idOf(customer());
+        String admin = testUsers.newStaff(Role.ADMIN);
+        String customerId = idOf(testUsers.newCustomer());
 
-        changeRole(accessToken(admin), customerId, "OPS").exchange();
+        changeRole(testUsers.tokenFor(admin), customerId, "OPS").exchange();
 
         assertThat(auditEvents.findByActorOrderByOccurredAtDesc(admin))
                 .extracting(AuditEvent::getAction, AuditEvent::getOutcome, AuditEvent::getErrorType)
@@ -69,10 +68,10 @@ class AuditTest {
 
     @Test
     void aFailedRoleChangeIsAuditedEvenThoughItsTransactionRolledBack() {
-        String admin = staff(Role.ADMIN);
+        String admin = testUsers.newStaff(Role.ADMIN);
         String adminId = users.findByEmail(admin).orElseThrow().getId().toString();
 
-        changeRole(accessToken(admin), adminId, "CUSTOMER").exchange();
+        changeRole(testUsers.tokenFor(admin), adminId, "CUSTOMER").exchange();
 
         assertThat(auditEvents.findByActorOrderByOccurredAtDesc(admin))
                 .extracting(AuditEvent::getAction, AuditEvent::getOutcome, AuditEvent::getErrorType)
@@ -81,10 +80,10 @@ class AuditTest {
 
     @Test
     void aDeniedRoleChangeIsAudited() {
-        String ops = staff(Role.OPS);
-        String customerId = idOf(customer());
+        String ops = testUsers.newStaff(Role.OPS);
+        String customerId = idOf(testUsers.newCustomer());
 
-        changeRole(accessToken(ops), customerId, "ADMIN").exchange();
+        changeRole(testUsers.tokenFor(ops), customerId, "ADMIN").exchange();
 
         assertThat(auditEvents.findByActorOrderByOccurredAtDesc(ops))
                 .extracting(AuditEvent::getAction, AuditEvent::getOutcome, AuditEvent::getErrorType)
@@ -93,11 +92,11 @@ class AuditTest {
 
     @Test
     void aRejectedTransferIsAudited() {
-        String ada = customer();
-        String bola = customer();
+        String ada = testUsers.newCustomer();
+        String bola = testUsers.newCustomer();
 
         mvc.post().uri("/api/v1/transfers")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(ada))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(ada))
                 .header("Idempotency-Key", "k1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -113,7 +112,7 @@ class AuditTest {
     @Test
     @WithMockUser(username = "auditor@example.com", roles = "ADMIN")
     void theAuditSurvivesWhenTheCallersTransactionRollsBack() {
-        String customer = staff(Role.CUSTOMER);
+        String customer = testUsers.newStaff(Role.CUSTOMER);
         UUID customerId = users.findByEmail(customer).orElseThrow().getId();
 
         transactionTemplate.executeWithoutResult(status -> {
@@ -129,9 +128,9 @@ class AuditTest {
 
     @Test
     void anAdminCanReadSomeonesAuditTrailNewestFirst() {
-        String admin = staff(Role.ADMIN);
-        String adminToken = accessToken(admin);
-        String customerId = idOf(customer());
+        String admin = testUsers.newStaff(Role.ADMIN);
+        String adminToken = testUsers.tokenFor(admin);
+        String customerId = idOf(testUsers.newCustomer());
         changeRole(adminToken, customerId, "OPS").exchange();
         changeRole(adminToken, idOf(admin), "CUSTOMER").exchange();
 
@@ -146,10 +145,10 @@ class AuditTest {
 
     @Test
     void opsCannotReadTheAuditTrail() {
-        String ops = staff(Role.OPS);
+        String ops = testUsers.newStaff(Role.OPS);
 
         assertThat(mvc.get().uri("/api/v1/admin/audit-events?actor={actor}", ops)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(ops)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(ops)))
                 .hasStatus(HttpStatus.FORBIDDEN);
     }
 
@@ -162,34 +161,8 @@ class AuditTest {
                         """.formatted(role));
     }
 
-    private String staff(Role role) {
-        String email = role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
-        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
-        return email;
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
     private String idOf(String email) {
         return users.findByEmail(email).orElseThrow().getId().toString();
     }
 
-    private String accessToken(String email) {
-        byte[] body = mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange().getResponse().getContentAsByteArray();
-        return JsonPath.read(new String(body, StandardCharsets.UTF_8), "$.accessToken");
-    }
 }

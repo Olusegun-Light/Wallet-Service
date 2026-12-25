@@ -1,8 +1,8 @@
 package com.olusegunlight.wallet.ledger;
 
-import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
 import com.olusegunlight.wallet.ledger.client.LedgerUnavailableException;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -17,7 +17,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,10 +26,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class LedgerOutageTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     UserAccountRepository users;
@@ -58,7 +58,7 @@ class LedgerOutageTest {
     void theBalanceIs503WhileTheLedgerIsDown() {
         String email = uniqueEmail();
         register(email).exchange();
-        String token = accessToken(email);
+        String token = testUsers.tokenFor(email);
         ledger.breakWith(new LedgerUnavailableException("ledger down"));
 
         MvcTestResult result = mvc.get().uri("/api/v1/me/balance")
@@ -79,7 +79,7 @@ class LedgerOutageTest {
         register(email).exchange();
         ledger.repair();
 
-        assertThat(ensureWallet(accessToken(email))).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(ensureWallet(testUsers.tokenFor(email))).hasStatus(HttpStatus.NO_CONTENT);
 
         String ledgerAccountId = users.findByEmail(email).orElseThrow().getLedgerAccountId();
         assertThat(ledgerAccountId).isNotNull();
@@ -91,7 +91,7 @@ class LedgerOutageTest {
         String email = uniqueEmail();
         register(email).exchange();
         String before = users.findByEmail(email).orElseThrow().getLedgerAccountId();
-        String token = accessToken(email);
+        String token = testUsers.tokenFor(email);
 
         assertThat(ensureWallet(token)).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(ensureWallet(token)).hasStatus(HttpStatus.NO_CONTENT);
@@ -105,7 +105,7 @@ class LedgerOutageTest {
         String email = uniqueEmail();
         register(email).exchange();
 
-        assertThat(ensureWallet(accessToken(email)))
+        assertThat(ensureWallet(testUsers.tokenFor(email)))
                 .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("LEDGER_UNAVAILABLE"));
@@ -120,17 +120,7 @@ class LedgerOutageTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD));
-    }
-
-    private String accessToken(String email) {
-        byte[] body = mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange().getResponse().getContentAsByteArray();
-        return JsonPath.read(new String(body, StandardCharsets.UTF_8), "$.accessToken");
+                        """.formatted(email, TestUsers.PASSWORD));
     }
 
     private static String uniqueEmail() {

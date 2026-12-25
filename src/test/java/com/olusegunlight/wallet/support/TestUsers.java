@@ -42,9 +42,13 @@ public class TestUsers {
         return tokenFor(newCustomer());
     }
 
-    public String newStaffToken(Role role) {
+    public String newStaff(Role role) {
         String email = role.name().toLowerCase(Locale.ROOT) + "-" + UUID.randomUUID() + "@example.com";
         users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
-        return tokenFor(email);
+        return email;
+    }
+
+    public String newStaffToken(Role role) {
+        return tokenFor(newStaff(role));
     }
 }

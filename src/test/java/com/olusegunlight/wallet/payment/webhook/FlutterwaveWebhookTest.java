@@ -8,6 +8,7 @@ import com.olusegunlight.wallet.payment.FakePaymentProvider;
 import com.olusegunlight.wallet.payment.entity.PaymentIntent;
 import com.olusegunlight.wallet.payment.entity.PaymentStatus;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -31,11 +32,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class FlutterwaveWebhookTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
     private static final String HASH = "test-webhook-hash";
 
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     PaymentIntentRepository payments;
@@ -63,7 +66,7 @@ class FlutterwaveWebhookTest {
 
     @Test
     void aGenuineWebhookCompletesAndCreditsThePayment() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         PaymentIntent payment = startPayment(email, "5000.00");
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
@@ -77,7 +80,7 @@ class FlutterwaveWebhookTest {
 
     @Test
     void theWebhookIsNotTrustedOnItsOwnTheProviderIsAskedAgain() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         PaymentIntent payment = startPayment(email, "5000.00");
 
         assertThat(webhook(HASH, "charge.completed", payment.getReference())).hasStatusOk();
@@ -88,7 +91,7 @@ class FlutterwaveWebhookTest {
 
     @Test
     void duplicateWebhooksCreditOnce() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         PaymentIntent payment = startPayment(email, "5000.00");
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
@@ -106,7 +109,7 @@ class FlutterwaveWebhookTest {
 
     @Test
     void ifTheLedgerIsDownTheWebhookFailsSoFlutterwaveRetriesIt() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         PaymentIntent payment = startPayment(email, "5000.00");
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
         ledger.breakWith(new LedgerUnavailableException("ledger down"));
@@ -132,7 +135,7 @@ class FlutterwaveWebhookTest {
 
     private PaymentIntent startPayment(String email, String amount) {
         String body = bodyOf(mvc.post().uri("/api/v1/payments")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"amount": "%s"}
@@ -143,26 +146,6 @@ class FlutterwaveWebhookTest {
 
     private String walletOf(String email) {
         return users.findByEmail(email).orElseThrow().getLedgerAccountId();
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
     }
 
     private static String bodyOf(MvcTestResult result) {

@@ -15,6 +15,7 @@ import com.olusegunlight.wallet.payment.entity.PaymentStatus;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.payment.service.CreditPaymentHandler;
 import com.olusegunlight.wallet.support.MutableClock;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -43,10 +44,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import(TestcontainersConfiguration.class)
 class OutboxTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     OutboxRelay relay;
@@ -84,7 +86,7 @@ class OutboxTest {
 
     @Test
     void aSuccessfulPaymentLeavesACreditInTheOutboxAndTheRelayNeverCreditsTwice() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         PaymentIntent payment = paidPayment(email);
 
         assertThat(webhookFor(payment)).hasStatusOk();
@@ -98,7 +100,7 @@ class OutboxTest {
 
     @Test
     void aPaymentConfirmedWhileTheLedgerWasDownIsCreditedWithoutAnyoneAsking() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         PaymentIntent payment = paidPayment(email);
         ledger.breakWith(new LedgerUnavailableException("ledger down"));
 
@@ -116,7 +118,7 @@ class OutboxTest {
 
     @Test
     void aFailedAttemptIsRetriedLaterNotStraightAway() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         PaymentIntent payment = paidPayment(email);
         ledger.breakWith(new LedgerUnavailableException("ledger down"));
         webhookFor(payment).exchange();
@@ -177,7 +179,7 @@ class OutboxTest {
 
     private PaymentIntent paidPayment(String email) {
         String body = bodyOf(mvc.post().uri("/api/v1/payments")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"amount": "5000.00"}
@@ -199,26 +201,6 @@ class OutboxTest {
 
     private String walletOf(String email) {
         return users.findByEmail(email).orElseThrow().getLedgerAccountId();
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
     }
 
     private static String bodyOf(MvcTestResult result) {

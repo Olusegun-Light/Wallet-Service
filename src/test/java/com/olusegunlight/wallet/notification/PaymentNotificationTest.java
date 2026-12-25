@@ -11,6 +11,7 @@ import com.olusegunlight.wallet.outbox.job.OutboxRelay;
 import com.olusegunlight.wallet.payment.FakePaymentProvider;
 import com.olusegunlight.wallet.payment.messaging.PaymentCreditedMessage;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
@@ -39,10 +40,11 @@ import static org.awaitility.Awaitility.await;
 @Import(TestcontainersConfiguration.class)
 class PaymentNotificationTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     OutboxRelay relay;
@@ -67,7 +69,7 @@ class PaymentNotificationTest {
 
     @Test
     void aCreditedPaymentReachesTheCustomerAsANotification() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         payAndConfirm(email);
 
         relay.relay();
@@ -81,7 +83,7 @@ class PaymentNotificationTest {
 
     @Test
     void aMessageDeliveredTwiceIsRecordedOnce() {
-        UUID userId = userIdOf(customer());
+        UUID userId = userIdOf(testUsers.newCustomer());
         PaymentCreditedMessage message = new PaymentCreditedMessage(UUID.randomUUID(), userId, "750.00");
         String messageId = "payment.credited:" + message.paymentId();
 
@@ -113,8 +115,8 @@ class PaymentNotificationTest {
 
     @Test
     void customersSeeOnlyTheirOwnNotificationsNewestFirst() {
-        String ada = customer();
-        String bola = customer();
+        String ada = testUsers.newCustomer();
+        String bola = testUsers.newCustomer();
         UUID adaId = userIdOf(ada);
         publisher.publish(MessagingConfig.PAYMENT_CREDITED, "payment.credited:" + UUID.randomUUID(),
                 new PaymentCreditedMessage(UUID.randomUUID(), adaId, "100.00"));
@@ -126,7 +128,7 @@ class PaymentNotificationTest {
                 .until(() -> notifications.findByUserIdOrderByCreatedAtDesc(adaId).size() == 2);
 
         assertThat(mvc.get().uri("/api/v1/me/notifications")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(ada)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(ada)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.length()", length -> assertThat(length)
@@ -134,7 +136,7 @@ class PaymentNotificationTest {
                 .hasPathSatisfying("$[0].text", text -> assertThat(text)
                         .isEqualTo("NGN 200.00 was added to your wallet"));
         assertThat(mvc.get().uri("/api/v1/me/notifications")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(bola)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(bola)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.length()", length -> assertThat(length).isEqualTo(0));
@@ -147,7 +149,7 @@ class PaymentNotificationTest {
 
     private void payAndConfirm(String email) {
         String body = bodyOf(mvc.post().uri("/api/v1/payments")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"amount": "5000.00"}
@@ -166,26 +168,6 @@ class PaymentNotificationTest {
 
     private UUID userIdOf(String email) {
         return users.findByEmail(email).orElseThrow().getId();
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
     }
 
     private static String bodyOf(MvcTestResult result) {

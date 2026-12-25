@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.auth;
 
 import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
+import com.olusegunlight.wallet.support.TestUsers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,19 +30,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class AuthTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     JwtEncoder jwtEncoder;
 
     @Test
     void loginReturnsABearerTokenThatSignsYouIn() {
-        String email = registeredCustomer();
+        String email = testUsers.newCustomer();
 
-        assertThat(login(email, PASSWORD))
+        assertThat(login(email, TestUsers.PASSWORD))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.tokenType", v -> v.assertThat().isEqualTo("Bearer"))
@@ -56,14 +58,14 @@ class AuthTest {
 
     @Test
     void aWrongPasswordAndAnUnknownEmailGetTheSameAnswer() {
-        String email = registeredCustomer();
+        String email = testUsers.newCustomer();
 
         assertThat(login(email, "not-the-password"))
                 .hasStatus(HttpStatus.UNAUTHORIZED)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_CREDENTIALS"));
 
-        assertThat(login("nobody-" + UUID.randomUUID() + "@example.com", PASSWORD))
+        assertThat(login("nobody-" + UUID.randomUUID() + "@example.com", TestUsers.PASSWORD))
                 .hasStatus(HttpStatus.UNAUTHORIZED)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_CREDENTIALS"));
@@ -71,7 +73,7 @@ class AuthTest {
 
     @Test
     void aTamperedTokenIs401() {
-        String token = tokenFor(registeredCustomer());
+        String token = tokenFor(testUsers.newCustomer());
         String tampered = token.substring(0, token.length() - 4) + "AAAA";
 
         assertThat(mvc.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, bearer(tampered)))
@@ -101,23 +103,12 @@ class AuthTest {
 
     @Test
     void aCustomerTokenCannotCallAdminEndpoints() {
-        String token = tokenFor(registeredCustomer());
+        String token = tokenFor(testUsers.newCustomer());
 
         assertThat(mvc.get().uri("/api/v1/admin/ping").header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .hasStatus(HttpStatus.FORBIDDEN)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("ACCESS_DENIED"));
-    }
-
-    private String registeredCustomer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
     }
 
     private MockMvcTester.MockMvcRequestBuilder login(String email, String password) {
@@ -129,7 +120,7 @@ class AuthTest {
     }
 
     private String tokenFor(String email) {
-        byte[] body = login(email, PASSWORD).exchange().getResponse().getContentAsByteArray();
+        byte[] body = login(email, TestUsers.PASSWORD).exchange().getResponse().getContentAsByteArray();
         return JsonPath.read(new String(body, StandardCharsets.UTF_8), "$.accessToken");
     }
 

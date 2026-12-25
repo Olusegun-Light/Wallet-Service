@@ -2,6 +2,7 @@ package com.olusegunlight.wallet.kyc;
 
 import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.KycTier;
 import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
@@ -28,10 +29,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class TierChangeTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     UserAccountRepository users;
@@ -42,9 +44,9 @@ class TierChangeTest {
     @Test
     void opsRequestsAndAnAdminApprovesTheTierChange() {
         UUID customer = userWithRole(Role.CUSTOMER);
-        String requestId = idOf(request(tokenFor(Role.OPS), customer, "TIER_2"));
+        String requestId = idOf(request(testUsers.newStaffToken(Role.OPS), customer, "TIER_2"));
 
-        assertThat(approve(tokenFor(Role.ADMIN), requestId))
+        assertThat(approve(testUsers.newStaffToken(Role.ADMIN), requestId))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("APPROVED"));
@@ -55,7 +57,7 @@ class TierChangeTest {
     void aRequestChangesNothingUntilItIsApproved() {
         UUID customer = userWithRole(Role.CUSTOMER);
 
-        assertThat(request(tokenFor(Role.OPS), customer, "TIER_3"))
+        assertThat(request(testUsers.newStaffToken(Role.OPS), customer, "TIER_3"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson()
                 .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("PENDING"));
@@ -65,7 +67,7 @@ class TierChangeTest {
     @Test
     void anAdminCannotApproveTheirOwnRequest() {
         UUID customer = userWithRole(Role.CUSTOMER);
-        String adminToken = tokenFor(Role.ADMIN);
+        String adminToken = testUsers.newStaffToken(Role.ADMIN);
         String requestId = idOf(request(adminToken, customer, "TIER_2"));
 
         assertThat(approve(adminToken, requestId))
@@ -78,18 +80,18 @@ class TierChangeTest {
     @Test
     void opsCannotApprove() {
         UUID customer = userWithRole(Role.CUSTOMER);
-        String requestId = idOf(request(tokenFor(Role.OPS), customer, "TIER_2"));
+        String requestId = idOf(request(testUsers.newStaffToken(Role.OPS), customer, "TIER_2"));
 
-        assertThat(approve(tokenFor(Role.OPS), requestId)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(approve(testUsers.newStaffToken(Role.OPS), requestId)).hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void anApprovedRequestCannotBeApprovedAgain() {
         UUID customer = userWithRole(Role.CUSTOMER);
-        String requestId = idOf(request(tokenFor(Role.OPS), customer, "TIER_2"));
-        approve(tokenFor(Role.ADMIN), requestId).exchange();
+        String requestId = idOf(request(testUsers.newStaffToken(Role.OPS), customer, "TIER_2"));
+        approve(testUsers.newStaffToken(Role.ADMIN), requestId).exchange();
 
-        assertThat(approve(tokenFor(Role.ADMIN), requestId))
+        assertThat(approve(testUsers.newStaffToken(Role.ADMIN), requestId))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("REQUEST_ALREADY_DECIDED"));
@@ -98,7 +100,7 @@ class TierChangeTest {
     @Test
     void aUserCanOnlyHaveOnePendingRequest() {
         UUID customer = userWithRole(Role.CUSTOMER);
-        String opsToken = tokenFor(Role.OPS);
+        String opsToken = testUsers.newStaffToken(Role.OPS);
         request(opsToken, customer, "TIER_2").exchange();
 
         assertThat(request(opsToken, customer, "TIER_3"))
@@ -111,16 +113,16 @@ class TierChangeTest {
     void customersCannotRequestTierChanges() {
         UUID customer = userWithRole(Role.CUSTOMER);
 
-        assertThat(request(tokenFor(Role.CUSTOMER), customer, "TIER_3")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(request(testUsers.newCustomerToken(), customer, "TIER_3")).hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void aRejectedRequestLeavesTheTierAloneAndFreesTheSlot() {
         UUID customer = userWithRole(Role.CUSTOMER);
-        String opsToken = tokenFor(Role.OPS);
+        String opsToken = testUsers.newStaffToken(Role.OPS);
         String requestId = idOf(request(opsToken, customer, "TIER_3"));
 
-        assertThat(reject(tokenFor(Role.ADMIN), requestId))
+        assertThat(reject(testUsers.newStaffToken(Role.ADMIN), requestId))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("REJECTED"));
@@ -131,10 +133,10 @@ class TierChangeTest {
     @Test
     void aRejectedRequestCannotBeApproved() {
         UUID customer = userWithRole(Role.CUSTOMER);
-        String requestId = idOf(request(tokenFor(Role.OPS), customer, "TIER_3"));
-        reject(tokenFor(Role.ADMIN), requestId).exchange();
+        String requestId = idOf(request(testUsers.newStaffToken(Role.OPS), customer, "TIER_3"));
+        reject(testUsers.newStaffToken(Role.ADMIN), requestId).exchange();
 
-        assertThat(approve(tokenFor(Role.ADMIN), requestId))
+        assertThat(approve(testUsers.newStaffToken(Role.ADMIN), requestId))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("REQUEST_ALREADY_DECIDED"));
@@ -161,19 +163,9 @@ class TierChangeTest {
     }
 
     private UUID userWithRole(Role role) {
-        return users.save(new UserAccount(emailFor(role), passwordEncoder.encode(PASSWORD), "Test User", role))
+        return users.save(new UserAccount(emailFor(role), passwordEncoder.encode(TestUsers.PASSWORD),
+                        "Test User", role))
                 .getId();
-    }
-
-    private String tokenFor(Role role) {
-        String email = emailFor(role);
-        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Test User", role));
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
     }
 
     private KycTier tierOf(UUID userId) {

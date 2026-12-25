@@ -10,6 +10,7 @@ import com.olusegunlight.wallet.payment.job.PaymentExpiryJob;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.payment.service.PaymentService;
 import com.olusegunlight.wallet.support.MutableClock;
+import com.olusegunlight.wallet.support.TestUsers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,11 +40,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import(TestcontainersConfiguration.class)
 class PaymentTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
     private static final Instant NOON = Instant.parse("2026-12-15T11:00:00Z");
 
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     PaymentService paymentService;
@@ -81,7 +84,7 @@ class PaymentTest {
 
     @Test
     void startingAPaymentCreatesAPendingIntentThatExpiresIn30Minutes() {
-        assertThat(start(accessToken(customer()), "5000.00"))
+        assertThat(start(testUsers.newCustomerToken(), "5000.00"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson()
                 .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("PENDING"))
@@ -92,15 +95,15 @@ class PaymentTest {
 
     @Test
     void amountsBelowTheMinimumAreRejected() {
-        assertThat(start(accessToken(customer()), "99.99")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(start(testUsers.newCustomerToken(), "99.99")).hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void customersCannotSeeOtherCustomersPayments() {
-        UUID adaPayment = paymentIdOf(start(accessToken(customer()), "5000.00"));
+        UUID adaPayment = paymentIdOf(start(testUsers.newCustomerToken(), "5000.00"));
 
         assertThat(mvc.get().uri("/api/v1/payments/{id}", adaPayment)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(customer())))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.newCustomerToken()))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("PAYMENT_NOT_FOUND"));
@@ -108,7 +111,7 @@ class PaymentTest {
 
     @Test
     void overduePaymentsExpire() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         UUID paymentId = paymentIdOf(start(token, "5000.00"));
 
         clock.setTo(NOON.plus(Duration.ofMinutes(29)));
@@ -122,7 +125,7 @@ class PaymentTest {
 
     @Test
     void theExpiryJobSkipsItsRunWhileAnotherInstanceHoldsTheLock() {
-        UUID paymentId = paymentIdOf(start(accessToken(customer()), "5000.00"));
+        UUID paymentId = paymentIdOf(start(testUsers.newCustomerToken(), "5000.00"));
         clock.setTo(NOON.plus(Duration.ofHours(1)));
         redis.opsForValue().set("lock:payment-expiry", "another-instance", Duration.ofMinutes(1));
 
@@ -136,7 +139,7 @@ class PaymentTest {
 
     @Test
     void aLateSuccessAfterExpiryIsStillHonoured() {
-        UUID paymentId = paymentIdOf(start(accessToken(customer()), "5000.00"));
+        UUID paymentId = paymentIdOf(start(testUsers.newCustomerToken(), "5000.00"));
         clock.setTo(NOON.plus(Duration.ofHours(1)));
         paymentService.expireOverdue();
 
@@ -147,7 +150,7 @@ class PaymentTest {
 
     @Test
     void aFailedPaymentCanNeverSucceed() {
-        UUID paymentId = paymentIdOf(start(accessToken(customer()), "5000.00"));
+        UUID paymentId = paymentIdOf(start(testUsers.newCustomerToken(), "5000.00"));
         paymentService.markFailed(paymentId, "Card declined");
 
         assertThatThrownBy(() -> paymentService.markSuccessful(paymentId))
@@ -157,7 +160,7 @@ class PaymentTest {
 
     @Test
     void theExpiryJobBumpsTheVersionSoAStaleWriteIsRejected() {
-        UUID paymentId = paymentIdOf(start(accessToken(customer()), "5000.00"));
+        UUID paymentId = paymentIdOf(start(testUsers.newCustomerToken(), "5000.00"));
         PaymentIntent staleCopy = payments.findById(paymentId).orElseThrow();
 
         clock.setTo(NOON.plus(Duration.ofHours(1)));
@@ -171,7 +174,7 @@ class PaymentTest {
 
     @Test
     void aCustomerCanCancelTheirPendingPayment() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         UUID paymentId = paymentIdOf(start(token, "5000.00"));
 
         assertThat(cancel(token, paymentId))
@@ -186,15 +189,15 @@ class PaymentTest {
 
     @Test
     void customersCannotCancelSomeoneElsesPayment() {
-        UUID adaPayment = paymentIdOf(start(accessToken(customer()), "5000.00"));
+        UUID adaPayment = paymentIdOf(start(testUsers.newCustomerToken(), "5000.00"));
 
-        assertThat(cancel(accessToken(customer()), adaPayment)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(cancel(testUsers.newCustomerToken(), adaPayment)).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(statusOf(adaPayment)).isEqualTo(PaymentStatus.PENDING);
     }
 
     @Test
     void moneyThatArrivesAfterACancelIsStillHonoured() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         UUID paymentId = paymentIdOf(start(token, "5000.00"));
         cancel(token, paymentId).exchange();
 
@@ -223,26 +226,6 @@ class PaymentTest {
 
     private UUID paymentIdOf(MockMvcTester.MockMvcRequestBuilder request) {
         return UUID.fromString(JsonPath.read(bodyOf(request.exchange()), "$.id"));
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
     }
 
     private static String bodyOf(MvcTestResult result) {

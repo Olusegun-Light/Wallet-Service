@@ -2,8 +2,8 @@ package com.olusegunlight.wallet.user;
 
 import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.Role;
-import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,8 +27,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class UserAccessTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
 
@@ -38,12 +36,15 @@ class UserAccessTest {
     @Autowired
     PasswordEncoder passwordEncoder;
 
+    @Autowired
+    TestUsers testUsers;
+
     @Test
     void aCustomerCanReadTheirOwnProfile() {
         String email = uniqueEmail();
         String id = idOf(register(email));
 
-        assertThat(getUser(id, accessToken(email)))
+        assertThat(getUser(id, testUsers.tokenFor(email)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.email", v -> v.assertThat().isEqualTo(email));
@@ -55,7 +56,7 @@ class UserAccessTest {
         register(adaEmail);
         String bolaId = idOf(register(uniqueEmail()));
 
-        assertThat(getUser(bolaId, accessToken(adaEmail)))
+        assertThat(getUser(bolaId, testUsers.tokenFor(adaEmail)))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("USER_NOT_FOUND"));
@@ -65,7 +66,7 @@ class UserAccessTest {
     void someoneElsesIdLooksExactlyLikeAnIdThatDoesNotExist() {
         String adaEmail = uniqueEmail();
         register(adaEmail);
-        String adaToken = accessToken(adaEmail);
+        String adaToken = testUsers.tokenFor(adaEmail);
         String bolaId = idOf(register(uniqueEmail()));
 
         MvcTestResult notYours = getUser(bolaId, adaToken).exchange();
@@ -80,7 +81,7 @@ class UserAccessTest {
         String customerEmail = uniqueEmail();
         String customerId = idOf(register(customerEmail));
 
-        assertThat(getUser(customerId, accessToken(staff(Role.OPS))))
+        assertThat(getUser(customerId, testUsers.newStaffToken(Role.OPS)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.email", v -> v.assertThat().isEqualTo(customerEmail));
@@ -91,7 +92,7 @@ class UserAccessTest {
         String email = uniqueEmail();
         String id = idOf(register(email));
 
-        assertThat(rename(id, accessToken(email), "Ada Obi-Bello"))
+        assertThat(rename(id, testUsers.tokenFor(email), "Ada Obi-Bello"))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.fullName", v -> v.assertThat().isEqualTo("Ada Obi-Bello"));
@@ -103,9 +104,9 @@ class UserAccessTest {
         String adaEmail = uniqueEmail();
         register(adaEmail);
 
-        assertThat(rename(bolaId, accessToken(adaEmail), "Hacked"))
+        assertThat(rename(bolaId, testUsers.tokenFor(adaEmail), "Hacked"))
                 .hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(rename(bolaId, accessToken(staff(Role.OPS)), "Hacked"))
+        assertThat(rename(bolaId, testUsers.newStaffToken(Role.OPS), "Hacked"))
                 .hasStatus(HttpStatus.NOT_FOUND);
         assertThat(users.findById(UUID.fromString(bolaId)).orElseThrow().getFullName()).isEqualTo("Ada Obi");
     }
@@ -130,27 +131,12 @@ class UserAccessTest {
                         """.formatted(fullName));
     }
 
-    private String staff(Role role) {
-        String email = role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
-        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
-        return email;
-    }
-
     private String register(String email) {
         return bodyOf(mvc.post().uri("/api/v1/users")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD)).exchange());
-    }
-
-    private String accessToken(String email) {
-        String body = bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD)).exchange());
-        return JsonPath.read(body, "$.accessToken");
+                        """.formatted(email, TestUsers.PASSWORD)).exchange());
     }
 
     private static String uniqueEmail() {

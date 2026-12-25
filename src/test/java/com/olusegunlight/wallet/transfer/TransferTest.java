@@ -3,6 +3,7 @@ package com.olusegunlight.wallet.transfer;
 import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
 import com.olusegunlight.wallet.ledger.InMemoryLedgerGateway;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,10 +26,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class TransferTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     UserAccountRepository users;
@@ -39,9 +41,9 @@ class TransferTest {
     @Test
     void aCustomerCanSendMoneyToAnotherCustomer() {
         String ada = fundedCustomer("1000.00");
-        String bola = customer();
+        String bola = testUsers.newCustomer();
 
-        assertThat(send(accessToken(ada), "key-1", bola, "100.00"))
+        assertThat(send(testUsers.tokenFor(ada), "key-1", bola, "100.00"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson()
                 .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("100.00"));
@@ -53,8 +55,8 @@ class TransferTest {
     @Test
     void retryingWithTheSameKeySendsTheMoneyOnce() {
         String ada = fundedCustomer("1000.00");
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
 
         MvcTestResult first = send(token, "key-1", bola, "100.00").exchange();
         MvcTestResult retry = send(token, "key-1", bola, "100.00").exchange();
@@ -67,8 +69,8 @@ class TransferTest {
     @Test
     void reusingAKeyForADifferentTransferIs422() {
         String ada = fundedCustomer("1000.00");
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
         send(token, "key-1", bola, "100.00").exchange();
 
         assertThat(send(token, "key-1", bola, "999.00"))
@@ -81,10 +83,10 @@ class TransferTest {
     void keysAreScopedToTheSender() {
         String ada = fundedCustomer("1000.00");
         String bola = fundedCustomer("1000.00");
-        String chidi = customer();
+        String chidi = testUsers.newCustomer();
 
-        assertThat(send(accessToken(ada), "same-key", chidi, "100.00")).hasStatus(HttpStatus.CREATED);
-        assertThat(send(accessToken(bola), "same-key", chidi, "50.00"))
+        assertThat(send(testUsers.tokenFor(ada), "same-key", chidi, "100.00")).hasStatus(HttpStatus.CREATED);
+        assertThat(send(testUsers.tokenFor(bola), "same-key", chidi, "50.00"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson()
                 .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("50.00"));
@@ -94,9 +96,9 @@ class TransferTest {
     @Test
     void notEnoughMoneyIs422InsufficientFunds() {
         String ada = fundedCustomer("100.00");
-        String bola = customer();
+        String bola = testUsers.newCustomer();
 
-        assertThat(send(accessToken(ada), "key-1", bola, "90.00"))
+        assertThat(send(testUsers.tokenFor(ada), "key-1", bola, "90.00"))
                 .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INSUFFICIENT_FUNDS"));
@@ -106,7 +108,7 @@ class TransferTest {
     void anUnknownRecipientIs404() {
         String ada = fundedCustomer("100.00");
 
-        assertThat(send(accessToken(ada), "key-1", "nobody-" + UUID.randomUUID() + "@example.com", "10.00"))
+        assertThat(send(testUsers.tokenFor(ada), "key-1", "nobody-" + UUID.randomUUID() + "@example.com", "10.00"))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("RECIPIENT_NOT_FOUND"));
@@ -117,7 +119,7 @@ class TransferTest {
         String ada = fundedCustomer("100.00");
 
         assertThat(mvc.post().uri("/api/v1/transfers")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(ada))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(ada))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"recipientEmail": "someone@example.com", "amount": "10.00"}
@@ -129,11 +131,11 @@ class TransferTest {
     void customersSeeTheirOwnTransfersNewestFirst() {
         String ada = fundedCustomer("1000.00");
         String bola = fundedCustomer("1000.00");
-        String chidi = customer();
-        String adaToken = accessToken(ada);
+        String chidi = testUsers.newCustomer();
+        String adaToken = testUsers.tokenFor(ada);
         send(adaToken, "key-1", chidi, "10.00").exchange();
         send(adaToken, "key-2", chidi, "20.00").exchange();
-        send(accessToken(bola), "key-1", chidi, "30.00").exchange();
+        send(testUsers.tokenFor(bola), "key-1", chidi, "30.00").exchange();
 
         assertThat(mvc.get().uri("/api/v1/transfers").header(HttpHeaders.AUTHORIZATION, "Bearer " + adaToken))
                 .hasStatusOk()
@@ -146,7 +148,7 @@ class TransferTest {
     @Test
     void aCustomerWithNoTransfersGetsAnEmptyList() {
         assertThat(mvc.get().uri("/api/v1/transfers")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(customer())))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.newCustomerToken()))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.length()", v -> v.assertThat().isEqualTo(0));
@@ -156,7 +158,7 @@ class TransferTest {
     void sendingToYourselfIs422() {
         String ada = fundedCustomer("100.00");
 
-        assertThat(send(accessToken(ada), "key-1", ada, "10.00"))
+        assertThat(send(testUsers.tokenFor(ada), "key-1", ada, "10.00"))
                 .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("CANNOT_SEND_TO_SELF"));
@@ -165,8 +167,8 @@ class TransferTest {
     @Test
     void aRejectedTransferShowsUpAsFailedAndDoesNotUseUpTheDailyLimit() {
         String ada = fundedCustomer("100.00");
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
         send(token, "too-much", bola, "5000.00").exchange();
 
         assertThat(mvc.get().uri("/api/v1/transfers").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -184,7 +186,7 @@ class TransferTest {
     void aUuidIdempotencyKeyWorks() {
         String ada = fundedCustomer("1000.00");
 
-        assertThat(send(accessToken(ada), UUID.randomUUID().toString(), customer(), "100.00"))
+        assertThat(send(testUsers.tokenFor(ada), UUID.randomUUID().toString(), testUsers.newCustomer(), "100.00"))
                 .hasStatus(HttpStatus.CREATED);
     }
 
@@ -192,7 +194,7 @@ class TransferTest {
     void anIdempotencyKeyLongerThan100CharactersIs400() {
         String ada = fundedCustomer("1000.00");
 
-        assertThat(send(accessToken(ada), "k".repeat(101), customer(), "100.00"))
+        assertThat(send(testUsers.tokenFor(ada), "k".repeat(101), testUsers.newCustomer(), "100.00"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_IDEMPOTENCY_KEY"));
@@ -201,8 +203,8 @@ class TransferTest {
     @Test
     void theEleventhTransferInAMinuteIsRefused() {
         String ada = fundedCustomer("1000.00");
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
         for (int i = 1; i <= 10; i++) {
             assertThat(send(token, "rate-" + i, bola, "1.00")).hasStatus(HttpStatus.CREATED);
         }
@@ -218,12 +220,12 @@ class TransferTest {
     void oneCustomersLimitDoesNotAffectAnother() {
         String ada = fundedCustomer("1000.00");
         String bola = fundedCustomer("1000.00");
-        String adaToken = accessToken(ada);
+        String adaToken = testUsers.tokenFor(ada);
         for (int i = 1; i <= 11; i++) {
             send(adaToken, "flood-" + i, bola, "1.00").exchange();
         }
 
-        assertThat(send(accessToken(bola), "calm-1", ada, "1.00")).hasStatus(HttpStatus.CREATED);
+        assertThat(send(testUsers.tokenFor(bola), "calm-1", ada, "1.00")).hasStatus(HttpStatus.CREATED);
     }
 
     private MockMvcTester.MockMvcRequestBuilder send(String token, String key, String recipientEmail, String amount) {
@@ -237,33 +239,13 @@ class TransferTest {
     }
 
     private String fundedCustomer(String amount) {
-        String email = customer();
+        String email = testUsers.newCustomer();
         ledger.deposit(walletOf(email), amount);
-        return email;
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
         return email;
     }
 
     private String walletOf(String email) {
         return users.findByEmail(email).orElseThrow().getLedgerAccountId();
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
     }
 
     private static String bodyOf(MvcTestResult result) {

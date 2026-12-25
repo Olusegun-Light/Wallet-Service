@@ -1,8 +1,8 @@
 package com.olusegunlight.wallet.balance;
 
-import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
 import com.olusegunlight.wallet.ledger.InMemoryLedgerGateway;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
@@ -13,11 +13,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,10 +25,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class BalanceTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     UserAccountRepository users;
@@ -43,8 +42,7 @@ class BalanceTest {
 
     @Test
     void signingUpOpensALedgerWallet() {
-        String email = uniqueEmail();
-        register(email);
+        String email = testUsers.newCustomer();
 
         UserAccount user = users.findByEmail(email).orElseThrow();
         assertThat(user.getLedgerAccountId()).isEqualTo("wallet:" + user.ledgerHandle());
@@ -53,12 +51,11 @@ class BalanceTest {
 
     @Test
     void aCustomerSeesTheirBalanceFromTheLedger() {
-        String email = uniqueEmail();
-        register(email);
+        String email = testUsers.newCustomer();
         ledger.deposit(users.findByEmail(email).orElseThrow().getLedgerAccountId(), "1250.50");
 
         assertThat(mvc.get().uri("/api/v1/me/balance")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(email)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("1250.50"))
@@ -67,14 +64,13 @@ class BalanceTest {
 
     @Test
     void aUserWithoutALedgerWalletGets404() {
-        String email = uniqueEmail();
-        register(email);
+        String email = testUsers.newCustomer();
         UserAccount user = users.findByEmail(email).orElseThrow();
         user.attachLedgerAccount(null);
         users.save(user);
 
         assertThat(mvc.get().uri("/api/v1/me/balance")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.tokenFor(email)))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("WALLET_NOT_FOUND"));
@@ -82,12 +78,11 @@ class BalanceTest {
 
     @Test
     void aCustomerCanReadTheirOwnBalanceById() {
-        String email = uniqueEmail();
-        register(email);
+        String email = testUsers.newCustomer();
         UserAccount user = users.findByEmail(email).orElseThrow();
         ledger.deposit(user.getLedgerAccountId(), "40.00");
 
-        assertThat(balanceOfUser(user.getId(), accessToken(email)))
+        assertThat(balanceOfUser(user.getId(), testUsers.tokenFor(email)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("40.00"));
@@ -95,13 +90,11 @@ class BalanceTest {
 
     @Test
     void aCustomerCannotReadSomeoneElsesBalance() {
-        String bolaEmail = uniqueEmail();
-        register(bolaEmail);
-        String adaEmail = uniqueEmail();
-        register(adaEmail);
+        String bolaEmail = testUsers.newCustomer();
+        String adaEmail = testUsers.newCustomer();
         UUID bolaId = users.findByEmail(bolaEmail).orElseThrow().getId();
 
-        assertThat(balanceOfUser(bolaId, accessToken(adaEmail)))
+        assertThat(balanceOfUser(bolaId, testUsers.tokenFor(adaEmail)))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("USER_NOT_FOUND"));
@@ -109,14 +102,11 @@ class BalanceTest {
 
     @Test
     void opsCanReadAnyCustomersBalance() {
-        String customerEmail = uniqueEmail();
-        register(customerEmail);
+        String customerEmail = testUsers.newCustomer();
         UserAccount customer = users.findByEmail(customerEmail).orElseThrow();
         ledger.deposit(customer.getLedgerAccountId(), "7.25");
-        String opsEmail = "ops-" + UUID.randomUUID() + "@example.com";
-        users.save(new UserAccount(opsEmail, passwordEncoder.encode(PASSWORD), "Staff Member", Role.OPS));
 
-        assertThat(balanceOfUser(customer.getId(), accessToken(opsEmail)))
+        assertThat(balanceOfUser(customer.getId(), testUsers.newStaffToken(Role.OPS)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("7.25"));
@@ -132,26 +122,4 @@ class BalanceTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
-    private void register(String email) {
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-    }
-
-    private String accessToken(String email) {
-        byte[] body = mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange().getResponse().getContentAsByteArray();
-        return JsonPath.read(new String(body, StandardCharsets.UTF_8), "$.accessToken");
-    }
-
-    private static String uniqueEmail() {
-        return "user-" + UUID.randomUUID() + "@example.com";
-    }
 }

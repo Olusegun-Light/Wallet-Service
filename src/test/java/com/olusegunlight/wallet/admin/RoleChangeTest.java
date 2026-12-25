@@ -2,8 +2,8 @@ package com.olusegunlight.wallet.admin;
 
 import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.Role;
-import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import com.olusegunlight.wallet.user.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -31,8 +31,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import(TestcontainersConfiguration.class)
 class RoleChangeTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
 
@@ -45,9 +43,12 @@ class RoleChangeTest {
     @Autowired
     UserService userService;
 
+    @Autowired
+    TestUsers testUsers;
+
     @Test
     void anAdminCanPromoteACustomerToOps() {
-        String adminToken = accessToken(staff(Role.ADMIN));
+        String adminToken = testUsers.newStaffToken(Role.ADMIN);
         String customerId = idOf(registeredCustomer());
 
         assertThat(changeRole(adminToken, customerId, "OPS"))
@@ -58,7 +59,7 @@ class RoleChangeTest {
 
     @Test
     void opsCanEnterTheAdminAreaButCannotChangeRoles() {
-        String opsToken = accessToken(staff(Role.OPS));
+        String opsToken = testUsers.newStaffToken(Role.OPS);
         String customerId = idOf(registeredCustomer());
 
         assertThat(mvc.get().uri("/api/v1/admin/ping").header(HttpHeaders.AUTHORIZATION, "Bearer " + opsToken))
@@ -71,7 +72,7 @@ class RoleChangeTest {
 
     @Test
     void changingTheRoleOfAnUnknownUserIs404() {
-        String adminToken = accessToken(staff(Role.ADMIN));
+        String adminToken = testUsers.newStaffToken(Role.ADMIN);
 
         assertThat(changeRole(adminToken, UUID.randomUUID().toString(), "OPS"))
                 .hasStatus(HttpStatus.NOT_FOUND)
@@ -81,7 +82,7 @@ class RoleChangeTest {
 
     @Test
     void aPromotedUserKeepsTheOldRoleUntilTheyRefresh() {
-        String adminToken = accessToken(staff(Role.ADMIN));
+        String adminToken = testUsers.newStaffToken(Role.ADMIN);
         String email = "user-" + UUID.randomUUID() + "@example.com";
         String customerId = idOf(register(email));
         String loginBody = login(email);
@@ -105,10 +106,10 @@ class RoleChangeTest {
 
     @Test
     void anAdminCannotChangeTheirOwnRole() {
-        String adminEmail = staff(Role.ADMIN);
+        String adminEmail = testUsers.newStaff(Role.ADMIN);
         String adminId = users.findByEmail(adminEmail).orElseThrow().getId().toString();
 
-        assertThat(changeRole(accessToken(adminEmail), adminId, "CUSTOMER"))
+        assertThat(changeRole(testUsers.tokenFor(adminEmail), adminId, "CUSTOMER"))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("CANNOT_CHANGE_OWN_ROLE"));
@@ -132,12 +133,6 @@ class RoleChangeTest {
                 .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
     }
 
-    private String staff(Role role) {
-        String email = role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
-        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
-        return email;
-    }
-
     private String registeredCustomer() {
         return register("user-" + UUID.randomUUID() + "@example.com");
     }
@@ -147,7 +142,7 @@ class RoleChangeTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD)));
+                        """.formatted(email, TestUsers.PASSWORD)));
     }
 
     private String login(String email) {
@@ -155,11 +150,7 @@ class RoleChangeTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD)));
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(login(email), "$.accessToken");
+                        """.formatted(email, TestUsers.PASSWORD)));
     }
 
     private MockMvcTester.MockMvcRequestBuilder changeRole(String token, String userId, String role) {

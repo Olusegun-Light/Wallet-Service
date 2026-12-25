@@ -1,9 +1,9 @@
 package com.olusegunlight.wallet.limit;
 
-import com.jayway.jsonpath.JsonPath;
 import com.olusegunlight.wallet.TestcontainersConfiguration;
 import com.olusegunlight.wallet.ledger.InMemoryLedgerGateway;
 import com.olusegunlight.wallet.support.MutableClock;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.KycTier;
 import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
@@ -19,9 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,10 +28,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class TransferLimitsTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     UserAccountRepository users;
@@ -58,7 +57,7 @@ class TransferLimitsTest {
     void aTier1CustomerCannotSendMoreThanTheSingleLimit() {
         String ada = fundedCustomer();
 
-        assertThat(send(accessToken(ada), "k1", customer(), "20000.01"))
+        assertThat(send(testUsers.tokenFor(ada), "k1", testUsers.newCustomer(), "20000.01"))
                 .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("SINGLE_LIMIT_EXCEEDED"))
@@ -68,8 +67,8 @@ class TransferLimitsTest {
     @Test
     void aTier1CustomerCannotSendMoreThanTheDailyLimit() {
         String ada = fundedCustomer();
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
         send(token, "k1", bola, "20000.00").exchange();
         send(token, "k2", bola, "20000.00").exchange();
 
@@ -83,8 +82,8 @@ class TransferLimitsTest {
     @Test
     void theDailyLimitResetsAtMidnightInLagosNotUtc() {
         String ada = fundedCustomer();
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
         clock.setTo(Instant.parse("2026-12-13T22:30:00Z"));
         send(token, "k1", bola, "20000.00").exchange();
         send(token, "k2", bola, "20000.00").exchange();
@@ -104,14 +103,15 @@ class TransferLimitsTest {
         user.changeKycTier(KycTier.TIER_2);
         users.save(user);
 
-        assertThat(send(accessToken(ada), "k1", customer(), "50000.00")).hasStatus(HttpStatus.CREATED);
+        assertThat(send(testUsers.tokenFor(ada), "k1", testUsers.newCustomer(), "50000.00"))
+                .hasStatus(HttpStatus.CREATED);
     }
 
     @Test
     void aRetryStillReplaysAfterTheLimitIsReached() {
         String ada = fundedCustomer();
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
         send(token, "k1", bola, "20000.00").exchange();
         send(token, "k2", bola, "20000.00").exchange();
         send(token, "k3", bola, "10000.00").exchange();
@@ -124,8 +124,8 @@ class TransferLimitsTest {
     @Test
     void customersCanSeeTheirLimitsAndWhatIsLeftToday() {
         String ada = fundedCustomer();
-        String token = accessToken(ada);
-        send(token, "k1", customer(), "12500.50").exchange();
+        String token = testUsers.tokenFor(ada);
+        send(token, "k1", testUsers.newCustomer(), "12500.50").exchange();
 
         assertThat(mvc.get().uri("/api/v1/me/limits").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .hasStatusOk()
@@ -139,8 +139,8 @@ class TransferLimitsTest {
     @Test
     void atNightInLagosSingleTransfersAreCapped() {
         String ada = fundedCustomer();
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
         clock.setTo(Instant.parse("2026-12-13T23:30:00Z"));
 
         assertThat(send(token, "k1", bola, "10000.01"))
@@ -153,8 +153,8 @@ class TransferLimitsTest {
     @Test
     void theNightCapEndsAt5amLagosTime() {
         String ada = fundedCustomer();
-        String bola = customer();
-        String token = accessToken(ada);
+        String bola = testUsers.newCustomer();
+        String token = testUsers.tokenFor(ada);
 
         clock.setTo(Instant.parse("2026-12-14T03:59:00Z"));
         assertThat(send(token, "k1", bola, "15000.00")).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
@@ -174,29 +174,9 @@ class TransferLimitsTest {
     }
 
     private String fundedCustomer() {
-        String email = customer();
+        String email = testUsers.newCustomer();
         ledger.deposit(users.findByEmail(email).orElseThrow().getLedgerAccountId(), "1000000.00");
         return email;
     }
 
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        byte[] body = mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange().getResponse().getContentAsByteArray();
-        return JsonPath.read(new String(body, StandardCharsets.UTF_8), "$.accessToken");
-    }
 }

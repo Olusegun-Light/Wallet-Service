@@ -8,6 +8,7 @@ import com.olusegunlight.wallet.payment.entity.PaymentIntent;
 import com.olusegunlight.wallet.payment.entity.PaymentStatus;
 import com.olusegunlight.wallet.payment.provider.PaymentProviderUnavailableException;
 import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -31,10 +32,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class PaymentCheckoutTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    TestUsers testUsers;
 
     @Autowired
     PaymentIntentRepository payments;
@@ -56,7 +58,7 @@ class PaymentCheckoutTest {
 
     @Test
     void startingAPaymentReturnsTheProvidersCheckoutLink() {
-        assertThat(start(accessToken(customer()), "5000.00"))
+        assertThat(start(testUsers.newCustomerToken(), "5000.00"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson()
                 .hasPathSatisfying("$.checkoutUrl", v -> v.assertThat()
@@ -67,7 +69,7 @@ class PaymentCheckoutTest {
     @Test
     void whenTheProviderIsDownTheCustomerGets503AndThePaymentWillSimplyExpire() {
         provider.breakWith(new PaymentProviderUnavailableException("Flutterwave down"));
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
 
         assertThat(start(token, "5000.00"))
                 .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
@@ -77,7 +79,7 @@ class PaymentCheckoutTest {
 
     @Test
     void aSuccessfulPaymentIsConfirmedWithTheProviderNotTrustedFromTheClient() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
@@ -89,7 +91,7 @@ class PaymentCheckoutTest {
 
     @Test
     void aSuccessForTheWrongAmountIsNotAccepted() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
         provider.willReport(payment.getReference(), "successful", "100.00", "NGN");
 
@@ -102,7 +104,7 @@ class PaymentCheckoutTest {
 
     @Test
     void aDeclinedPaymentIsMarkedFailed() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
         provider.willReport(payment.getReference(), "failed", "5000.00", "NGN");
 
@@ -114,7 +116,7 @@ class PaymentCheckoutTest {
 
     @Test
     void aPaymentTheProviderIsStillProcessingStaysPending() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
 
         assertThat(verify(token, payment.getId()))
@@ -125,14 +127,14 @@ class PaymentCheckoutTest {
 
     @Test
     void customersCannotVerifySomeoneElsesPayment() {
-        PaymentIntent adaPayment = paymentFrom(start(accessToken(customer()), "5000.00"));
+        PaymentIntent adaPayment = paymentFrom(start(testUsers.newCustomerToken(), "5000.00"));
 
-        assertThat(verify(accessToken(customer()), adaPayment.getId())).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(verify(testUsers.newCustomerToken(), adaPayment.getId())).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
     void verifyingAFinishedPaymentAgainIsHarmlessAndDoesNotAskTheProvider() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
         verify(token, payment.getId()).exchange();
@@ -146,7 +148,7 @@ class PaymentCheckoutTest {
 
     @Test
     void aCancelledPaymentIsStillCheckedBecauseTheMoneyMayHaveArrived() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
         cancel(token, payment.getId()).exchange();
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
@@ -164,8 +166,8 @@ class PaymentCheckoutTest {
 
     @Test
     void aSuccessfulPaymentCreditsTheWalletExactlyOnce() {
-        String email = customer();
-        String token = accessToken(email);
+        String email = testUsers.newCustomer();
+        String token = testUsers.tokenFor(email);
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
@@ -178,8 +180,8 @@ class PaymentCheckoutTest {
 
     @Test
     void aLedgerOutageWhileCreditingIsRecoveredByVerifyingAgain() {
-        String email = customer();
-        String token = accessToken(email);
+        String email = testUsers.newCustomer();
+        String token = testUsers.tokenFor(email);
         PaymentIntent payment = paymentFrom(start(token, "5000.00"));
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
         ledger.breakWith(new LedgerUnavailableException("ledger down"));
@@ -216,26 +218,6 @@ class PaymentCheckoutTest {
     private MockMvcTester.MockMvcRequestBuilder verify(String token, UUID paymentId) {
         return mvc.post().uri("/api/v1/payments/{id}/verify", paymentId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
     }
 
     private static String bodyOf(MvcTestResult result) {
