@@ -86,6 +86,12 @@ wallet:
   payments:
     ttl: 30m
     expiry-check: 1m
+    reconciliation:
+      every: 10m
+      grace: 15m
+      look-back: 24h
+      recheck-after: 1h
+      batch-size: 50
   flutterwave:
     base-url: https://api.flutterwave.com
     secret-key: ${FLUTTERWAVE_SECRET_KEY:}

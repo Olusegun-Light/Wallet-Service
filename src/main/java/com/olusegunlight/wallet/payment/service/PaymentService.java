@@ -114,6 +114,12 @@ public class PaymentService {
     }
 
     @Transactional
+    public void markChecked(UUID paymentId) {
+        PaymentIntent payment = payments.findById(paymentId).orElseThrow(() -> new PaymentNotFoundException(paymentId));
+        payment.markChecked(Instant.now(clock));
+    }
+
+    @Transactional
     public int expireOverdue() {
         return payments.expireOverdue(Instant.now(clock));
     }

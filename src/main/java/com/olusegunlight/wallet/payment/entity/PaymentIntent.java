@@ -41,6 +41,9 @@ public class PaymentIntent {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "last_checked_at")
+    private Instant lastCheckedAt;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -93,6 +96,14 @@ public class PaymentIntent {
             throw new IllegalStateException("Payment " + id + " cannot be credited in state " + status);
         }
         this.creditedAt = now;
+    }
+
+    public void markChecked(Instant now) {
+        this.lastCheckedAt = now;
+    }
+
+    public Instant getLastCheckedAt() {
+        return lastCheckedAt;
     }
 
     public boolean isCredited() {
