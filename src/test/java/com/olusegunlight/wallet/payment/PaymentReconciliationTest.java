@@ -10,6 +10,8 @@ import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.payment.service.PaymentReconciler;
 import com.olusegunlight.wallet.payment.service.PaymentService;
 import com.olusegunlight.wallet.support.MutableClock;
+import com.olusegunlight.wallet.user.entity.Role;
+import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +21,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -62,6 +66,9 @@ class PaymentReconciliationTest {
 
     @Autowired
     MutableClock clock;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void startTheClock() {
@@ -146,6 +153,40 @@ class PaymentReconciliationTest {
         clock.setTo(START.plus(Duration.ofMinutes(20)));
 
         assertThatCode(() -> reconciler.reconcile()).doesNotThrowAnyException();
+    }
+
+    @Test
+    void opsCanReconcileAPaymentStraightAway() {
+        PaymentIntent payment = startPayment(customer());
+        provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
+
+        assertThat(reconcileAs(tokenFor(Role.OPS), payment.getId()))
+                .hasStatusOk()
+                .bodyJson().extractingPath("$.status").isEqualTo("SUCCESSFUL");
+        assertThat(payments.findById(payment.getId()).orElseThrow().isCredited()).isTrue();
+    }
+
+    @Test
+    void customersCannotForceAReconciliation() {
+        PaymentIntent payment = startPayment(customer());
+
+        assertThat(reconcileAs(accessToken(customer()), payment.getId())).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void reconcilingAnUnknownPaymentIs404() {
+        assertThat(reconcileAs(tokenFor(Role.OPS), UUID.randomUUID())).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder reconcileAs(String token, UUID paymentId) {
+        return mvc.post().uri("/api/v1/admin/payments/{id}/reconcile", paymentId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
+    private String tokenFor(Role role) {
+        String email = role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
+        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
+        return accessToken(email);
     }
 
     private PaymentIntent startPayment(String email) {

@@ -41,6 +41,10 @@ public class PaymentCheckout {
         return settle(paymentService.findMine(email, paymentId));
     }
 
+    public PaymentIntent reconcileNow(UUID paymentId) {
+        return settle(paymentService.findById(paymentId));
+    }
+
     public void settleByReference(String reference) {
         paymentService.findByReference(reference).ifPresent(this::settle);
     }
