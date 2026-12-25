@@ -1,0 +1,9 @@
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+wallet:
+  jwt:
+    secret: ${WALLET_JWT_SECRET}
