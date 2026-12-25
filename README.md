@@ -3,33 +3,60 @@
 A customer wallet in front of a double-entry ledger — Java 25, Spring Boot 4.2, PostgreSQL, RabbitMQ, Redis.
 Customers sign up (password or Google), top up by card through Flutterwave, send money to each other
 within KYC tier limits, and get notified when money lands. Every kobo lives in
-[ledger-service](../ledger-service); this service owns users, rules and integrations.
+[ledger-service](https://github.com/Olusegun-Light/Ledger-service); this service owns users, rules and integrations.
 Project 2 of 4 in a mini fintech backend.
 
 ## Architecture
 
-```
-                 ┌──────────────────────── wallet-service ────────────────────────┐
- Client ──JWT──▶ │ auth · users · transfers · payments · limits · notifications   │
- Browser ─OIDC─▶ │ admin (maker-checker) · outbox relay · scheduled jobs          │
-                 └───┬──────────┬───────────┬──────────────┬──────────────┬───────┘
-                     │ HTTP     │ HTTP      │ JDBC         │ AMQP         │ RESP
-                     ▼          ▼           ▼              ▼              ▼
-              ledger-service  Flutterwave  PostgreSQL    RabbitMQ        Redis
-              (balances,      (checkout,   (users,       (payment.       (login throttle,
-               transfers,      verify,      payments,     credited →      rate limits,
-               deposits)       banks,       transfers,    notifications,  job locks,
-                               webhooks ──▶ outbox,       DLQ)            bank-list cache,
-                               to us)       audit)                        OIDC codes)
+```mermaid
+flowchart LR
+    Client -->|JWT, REST /api/v1| API
+    Browser -->|Sign in with Google| API
+    Flutterwave -->|webhook charge.completed| API
+    subgraph wallet-service
+        API[Controllers] --> Services
+        Services --> Ports["LedgerGateway / PaymentProvider ports"]
+        Services --> Outbox[(outbox_events)]
+        Relay[Outbox relay + scheduled jobs] --> Outbox
+    end
+    Ports -->|HTTP + Idempotency-Key| Ledger[ledger-service]
+    Ports -->|HTTP| Flutterwave
+    Services --> DB[(PostgreSQL)]
+    Relay -->|publish, confirms| Rabbit[(RabbitMQ)]
+    Rabbit -->|payment.credited| Notifications[Notification consumer]
+    Services --> Redis[(Redis: throttle, rate limits, locks, cache)]
 ```
 
 Ports and adapters: services depend on `LedgerGateway` and `PaymentProvider` interfaces;
 `RestLedgerGateway` and `FlutterwaveClient` are the adapters, and in-memory fakes replace them in tests.
 
+## How a card top-up works
+
+```mermaid
+sequenceDiagram
+    actor C as Customer
+    participant W as wallet-service
+    participant F as Flutterwave
+    participant L as ledger-service
+    participant R as RabbitMQ
+
+    C->>W: POST /payments {amount}
+    W->>F: create checkout (tx_ref)
+    W-->>C: checkout link
+    C->>F: pays by card
+    F->>W: webhook charge.completed (verif-hash)
+    W->>F: verify tx_ref (never trust the webhook body)
+    W->>W: SUCCESSFUL + outbox rows (same transaction)
+    W->>L: deposit, Idempotency-Key payment:<ref>
+    W->>R: payment.credited (publisher confirm)
+    R->>W: consumer stores notification (idempotent by messageId)
+    Note over W,F: If the webhook never comes: /verify or the reconciliation job settles it
+```
+
 ## Run it
 
-Requires Docker, and ledger-service running on port 8080 (`docker compose --profile app up -d` in `../ledger-service`).
-
+Requires Docker, and [ledger-service](https://github.com/Olusegun-Light/Ledger-service) running on port 8080
+(`docker compose --profile app up -d` in its folder).
 Create `.env` in this folder (git-ignored) with:
 
 | Variable | Used for |
