@@ -9,11 +9,13 @@ import java.net.URI;
 
 @Validated
 @ConfigurationProperties(prefix = "wallet.flutterwave")
-public record FlutterwaveProperties(@NotNull URI baseUrl, @NotBlank String secretKey, @NotBlank String webhookHash, @NotNull URI redirectUrl) {
+public record FlutterwaveProperties(@NotNull URI baseUrl, @NotBlank String secretKey,
+                                    @NotBlank String webhookHash, @NotNull URI redirectUrl) {
 
     @Override
     public String toString() {
-        return "FlutterwaveProperties[baseUrl=" + baseUrl + ", secretKey=****, webhookHash=****, redirectUrl=" + redirectUrl
+        return "FlutterwaveProperties[baseUrl=" + baseUrl + ", secretKey=****," +
+                "webhookHash=****, redirectUrl=" + redirectUrl
                 + "]";
     }
 }

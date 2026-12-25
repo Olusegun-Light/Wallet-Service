@@ -44,7 +44,8 @@ public class UserController {
     }
 
     @PatchMapping("/{id}")
-    public UserResponse updateProfile(@PathVariable UUID id, @Valid @RequestBody UpdateProfileRequest request, Authentication authentication) {
+    public UserResponse updateProfile(@PathVariable UUID id, @Valid @RequestBody UpdateProfileRequest request,
+                                      Authentication authentication) {
 
         return UserResponse.from(userService.updateOwnProfile(id, authentication.getName(), request));
     }

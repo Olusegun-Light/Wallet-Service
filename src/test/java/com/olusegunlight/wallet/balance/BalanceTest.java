@@ -57,7 +57,8 @@ class BalanceTest {
         register(email);
         ledger.deposit(users.findByEmail(email).orElseThrow().getLedgerAccountId(), "1250.50");
 
-        assertThat(mvc.get().uri("/api/v1/me/balance").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email)))
+        assertThat(mvc.get().uri("/api/v1/me/balance")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email)))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo("1250.50"))
@@ -72,7 +73,8 @@ class BalanceTest {
         user.attachLedgerAccount(null);
         users.save(user);
 
-        assertThat(mvc.get().uri("/api/v1/me/balance").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email)))
+        assertThat(mvc.get().uri("/api/v1/me/balance")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email)))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("WALLET_NOT_FOUND"));

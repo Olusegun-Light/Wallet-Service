@@ -22,7 +22,8 @@ public class PaymentCheckout {
     private final PaymentProvider provider;
     private final LedgerGateway ledger;
 
-    public PaymentCheckout(PaymentService paymentService, UserService userService, PaymentProvider provider, LedgerGateway ledger) {
+    public PaymentCheckout(PaymentService paymentService, UserService userService,
+                           PaymentProvider provider, LedgerGateway ledger) {
         this.paymentService = paymentService;
         this.userService = userService;
         this.provider = provider;

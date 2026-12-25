@@ -32,11 +32,13 @@ public class ProblemDetailAuthenticationEntryPoint implements AuthenticationEntr
 
         ProblemDetail problem;
         if (exception instanceof InvalidBearerTokenException) {
-            problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "The access token is invalid or has expired");
+            problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                    "The access token is invalid or has expired");
             problem.setTitle("Invalid access token");
             problem.setProperty("code", "INVALID_TOKEN");
         } else {
-            problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Sign in and send a Bearer access token");
+            problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                    "Sign in and send a Bearer access token");
             problem.setTitle("Authentication required");
             problem.setProperty("code", "UNAUTHENTICATED");
         }

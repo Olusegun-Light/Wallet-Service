@@ -59,7 +59,9 @@ class PaymentCheckoutTest {
         assertThat(start(accessToken(customer()), "5000.00"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson()
-                .hasPathSatisfying("$.checkoutUrl", v -> v.assertThat().asString().startsWith("https://checkout.test/pay/pay_"));
+                .hasPathSatisfying("$.checkoutUrl", v -> v.assertThat()
+                        .asString()
+                        .startsWith("https://checkout.test/pay/pay_"));
     }
 
     @Test

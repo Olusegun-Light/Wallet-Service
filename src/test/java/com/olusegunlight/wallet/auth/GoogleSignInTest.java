@@ -78,7 +78,8 @@ class GoogleSignInTest {
 
     @Test
     void theCodeBuysTokensExactlyOnce() throws Exception {
-        String code = codeFrom(signInAs("google-" + UUID.randomUUID(), "ada-" + UUID.randomUUID() + "@gmail.com", true));
+        String code = codeFrom(signInAs("google-" + UUID.randomUUID(), "ada-" + UUID.randomUUID() +
+                "@gmail.com", true));
 
         assertThat(exchange(code)).hasStatusOk()
                 .bodyJson().extractingPath("$.tokenType").isEqualTo("Bearer");
@@ -88,7 +89,8 @@ class GoogleSignInTest {
 
     @Test
     void theCodeLivesForAMinuteAtMost() throws Exception {
-        String code = codeFrom(signInAs("google-" + UUID.randomUUID(), "ada-" + UUID.randomUUID() + "@gmail.com", true));
+        String code = codeFrom(signInAs("google-" + UUID.randomUUID(), "ada-" + UUID.randomUUID()
+                + "@gmail.com", true));
 
         assertThat(redis.getExpire("google-login:" + code, TimeUnit.SECONDS)).isBetween(1L, 60L);
     }

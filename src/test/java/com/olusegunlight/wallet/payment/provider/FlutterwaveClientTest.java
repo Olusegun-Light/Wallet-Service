@@ -82,13 +82,16 @@ class FlutterwaveClientTest {
         server.expect(requestTo("https://flw.test/v3/transactions/verify_by_reference?tx_ref=pay_2"))
                 .andRespond(withException(new SocketTimeoutException("Read timed out")));
 
-        assertThatThrownBy(() -> client.findByReference("pay_1")).isInstanceOf(PaymentProviderUnavailableException.class);
-        assertThatThrownBy(() -> client.findByReference("pay_2")).isInstanceOf(PaymentProviderUnavailableException.class);
+        assertThatThrownBy(() -> client.findByReference("pay_1"))
+                .isInstanceOf(PaymentProviderUnavailableException.class);
+        assertThatThrownBy(() -> client.findByReference("pay_2"))
+                .isInstanceOf(PaymentProviderUnavailableException.class);
     }
 
     @Test
     void theSecretKeyNeverAppearsInToString() {
-        FlutterwaveProperties properties = new FlutterwaveProperties(URI.create("https://flw.test"), "FLWSECK_TEST-secret", "hash",
+        FlutterwaveProperties properties = new FlutterwaveProperties(
+                URI.create("https://flw.test"), "FLWSECK_TEST-secret", "hash",
                 URI.create("https://wallet.test/return"));
 
         assertThat(properties.toString()).doesNotContain("FLWSECK_TEST-secret");

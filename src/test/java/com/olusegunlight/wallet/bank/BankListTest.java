@@ -5,9 +5,9 @@ import com.olusegunlight.wallet.TestcontainersConfiguration;
 import com.olusegunlight.wallet.bank.config.CacheConfig;
 import com.olusegunlight.wallet.payment.FakePaymentProvider;
 import com.olusegunlight.wallet.payment.provider.PaymentProviderUnavailableException;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.Role;
 import com.olusegunlight.wallet.user.entity.UserAccount;
-import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -35,8 +34,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class BankListTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
-
     @Autowired
     MockMvcTester mvc;
 
@@ -50,10 +47,7 @@ class BankListTest {
     StringRedisTemplate redis;
 
     @Autowired
-    UserAccountRepository users;
-
-    @Autowired
-    PasswordEncoder passwordEncoder;
+    TestUsers testUsers;
 
     @BeforeEach
     void startWithAnEmptyCache() {
@@ -67,7 +61,7 @@ class BankListTest {
 
     @Test
     void theBankListIsFetchedOnceThenServedFromTheCache() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         int callsBefore = provider.bankListCalls();
 
         assertThat(banks(token)).hasStatusOk()
@@ -81,7 +75,7 @@ class BankListTest {
 
     @Test
     void theCachedListIsReadableJsonThatExpiresWithinADay() {
-        banks(accessToken(customer())).exchange();
+        banks(testUsers.newCustomerToken()).exchange();
 
         assertThat(redis.opsForValue().get("banks::NG")).contains("\"name\":\"Access Bank\"");
         assertThat(redis.getExpire("banks::NG", TimeUnit.HOURS)).isBetween(23L, 24L);
@@ -89,7 +83,7 @@ class BankListTest {
 
     @Test
     void aProviderOutageIsNotCached() {
-        String token = accessToken(customer());
+        String token = testUsers.newCustomerToken();
         provider.breakWith(new PaymentProviderUnavailableException("Flutterwave down"));
 
         assertThat(banks(token)).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
@@ -105,12 +99,12 @@ class BankListTest {
 
     @Test
     void opsCanForceAFreshBankList() {
-        String customerToken = accessToken(customer());
+        String customerToken = testUsers.newCustomerToken();
         int callsBefore = provider.bankListCalls();
         banks(customerToken).exchange();
 
         assertThat(mvc.post().uri("/api/v1/admin/banks/refresh")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(Role.OPS)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.newStaffToken(Role.OPS)))
                 .hasStatus(HttpStatus.NO_CONTENT);
         banks(customerToken).exchange();
 
@@ -120,41 +114,11 @@ class BankListTest {
     @Test
     void customersCannotRefreshTheBankList() {
         assertThat(mvc.post().uri("/api/v1/admin/banks/refresh")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(customer())))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + testUsers.newCustomerToken()))
                 .hasStatus(HttpStatus.FORBIDDEN);
-    }
-
-    private String tokenFor(Role role) {
-        String email = role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
-        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
-        return accessToken(email);
     }
 
     private MockMvcTester.MockMvcRequestBuilder banks(String token) {
         return mvc.get().uri("/api/v1/banks").header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-    }
-
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
-    }
-
-    private static String bodyOf(MvcTestResult result) {
-        return new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
     }
 }

@@ -129,8 +129,10 @@ class PaymentNotificationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(ada)))
                 .hasStatusOk()
                 .bodyJson()
-                .hasPathSatisfying("$.length()", length -> assertThat(length).isEqualTo(2))
-                .hasPathSatisfying("$[0].text", text -> assertThat(text).isEqualTo("NGN 200.00 was added to your wallet"));
+                .hasPathSatisfying("$.length()", length -> assertThat(length)
+                        .isEqualTo(2))
+                .hasPathSatisfying("$[0].text", text -> assertThat(text)
+                        .isEqualTo("NGN 200.00 was added to your wallet"));
         assertThat(mvc.get().uri("/api/v1/me/notifications")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(bola)))
                 .hasStatusOk()

@@ -31,7 +31,8 @@ public class AdminController {
     }
 
     @PutMapping("/users/{id}/role")
-    public UserResponse changeRole(@PathVariable UUID id, @Valid @RequestBody ChangeRoleRequest request, Authentication authentication) {
+    public UserResponse changeRole(@PathVariable UUID id, @Valid @RequestBody ChangeRoleRequest request,
+                                   Authentication authentication) {
         return UserResponse.from(userService.changeRole(id, request.role(), authentication.getName()));
     }
 }

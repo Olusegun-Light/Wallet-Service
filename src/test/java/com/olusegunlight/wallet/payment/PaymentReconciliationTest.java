@@ -10,8 +10,8 @@ import com.olusegunlight.wallet.payment.repository.PaymentIntentRepository;
 import com.olusegunlight.wallet.payment.service.PaymentReconciler;
 import com.olusegunlight.wallet.payment.service.PaymentService;
 import com.olusegunlight.wallet.support.MutableClock;
+import com.olusegunlight.wallet.support.TestUsers;
 import com.olusegunlight.wallet.user.entity.Role;
-import com.olusegunlight.wallet.user.entity.UserAccount;
 import com.olusegunlight.wallet.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,7 +23,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -40,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 @Import(TestcontainersConfiguration.class)
 class PaymentReconciliationTest {
 
-    private static final String PASSWORD = "correct-horse-battery";
     private static final Instant START = Instant.parse("2026-06-01T09:00:00Z");
 
     @Autowired
@@ -68,7 +66,7 @@ class PaymentReconciliationTest {
     MutableClock clock;
 
     @Autowired
-    PasswordEncoder passwordEncoder;
+    TestUsers testUsers;
 
     @BeforeEach
     void startTheClock() {
@@ -83,7 +81,7 @@ class PaymentReconciliationTest {
 
     @Test
     void aPaymentNobodyVerifiedIsSettledAndCreditedByTheJob() {
-        String email = customer();
+        String email =  testUsers.newCustomer();
         PaymentIntent payment = startPayment(email);
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
@@ -98,7 +96,7 @@ class PaymentReconciliationTest {
 
     @Test
     void aFreshPaymentIsLeftAloneForTheWebhookToHandle() {
-        PaymentIntent payment = startPayment(customer());
+        PaymentIntent payment = startPayment(testUsers.newCustomer());
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
         clock.setTo(START.plus(Duration.ofMinutes(5)));
@@ -109,7 +107,7 @@ class PaymentReconciliationTest {
 
     @Test
     void anExpiredPaymentThatWasActuallyPaidIsHonoured() {
-        PaymentIntent payment = startPayment(customer());
+        PaymentIntent payment = startPayment(testUsers.newCustomer());
         clock.setTo(START.plus(Duration.ofHours(1)));
         paymentService.expireOverdue();
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
@@ -121,7 +119,7 @@ class PaymentReconciliationTest {
 
     @Test
     void aPaymentIsNotAskedAboutAgainUntilAnHourHasPassed() {
-        PaymentIntent payment = startPayment(customer());
+        PaymentIntent payment = startPayment(testUsers.newCustomer());
         clock.setTo(START.plus(Duration.ofMinutes(20)));
         reconciler.reconcile();
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
@@ -137,7 +135,7 @@ class PaymentReconciliationTest {
 
     @Test
     void paymentsOlderThanADayAreNoLongerChased() {
-        PaymentIntent payment = startPayment(customer());
+        PaymentIntent payment = startPayment(testUsers.newCustomer());
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
         clock.setTo(START.plus(Duration.ofHours(25)));
@@ -148,7 +146,7 @@ class PaymentReconciliationTest {
 
     @Test
     void aProviderOutageEndsTheRunQuietly() {
-        startPayment(customer());
+        startPayment(testUsers.newCustomer());
         provider.breakWith(new PaymentProviderUnavailableException("Flutterwave down"));
         clock.setTo(START.plus(Duration.ofMinutes(20)));
 
@@ -157,10 +155,10 @@ class PaymentReconciliationTest {
 
     @Test
     void opsCanReconcileAPaymentStraightAway() {
-        PaymentIntent payment = startPayment(customer());
+        PaymentIntent payment = startPayment(testUsers.newCustomer());
         provider.willReport(payment.getReference(), "successful", "5000.00", "NGN");
 
-        assertThat(reconcileAs(tokenFor(Role.OPS), payment.getId()))
+        assertThat(reconcileAs(testUsers.newStaffToken(Role.OPS), payment.getId()))
                 .hasStatusOk()
                 .bodyJson().extractingPath("$.status").isEqualTo("SUCCESSFUL");
         assertThat(payments.findById(payment.getId()).orElseThrow().isCredited()).isTrue();
@@ -168,14 +166,14 @@ class PaymentReconciliationTest {
 
     @Test
     void customersCannotForceAReconciliation() {
-        PaymentIntent payment = startPayment(customer());
+        PaymentIntent payment = startPayment(testUsers.newCustomer());
 
-        assertThat(reconcileAs(accessToken(customer()), payment.getId())).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(reconcileAs(testUsers.newCustomerToken(), payment.getId())).hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void reconcilingAnUnknownPaymentIs404() {
-        assertThat(reconcileAs(tokenFor(Role.OPS), UUID.randomUUID())).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(reconcileAs(testUsers.newStaffToken(Role.OPS), UUID.randomUUID())).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     private MockMvcTester.MockMvcRequestBuilder reconcileAs(String token, UUID paymentId) {
@@ -183,15 +181,9 @@ class PaymentReconciliationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
-    private String tokenFor(Role role) {
-        String email = role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
-        users.save(new UserAccount(email, passwordEncoder.encode(PASSWORD), "Staff Member", role));
-        return accessToken(email);
-    }
-
     private PaymentIntent startPayment(String email) {
         String body = bodyOf(mvc.post().uri("/api/v1/payments")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(email))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " +  testUsers.tokenFor(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"amount": "5000.00"}
@@ -208,25 +200,6 @@ class PaymentReconciliationTest {
         return users.findByEmail(email).orElseThrow().getLedgerAccountId();
     }
 
-    private String customer() {
-        String email = "user-" + UUID.randomUUID() + "@example.com";
-        mvc.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s", "fullName": "Ada Obi"}
-                        """.formatted(email, PASSWORD))
-                .exchange();
-        return email;
-    }
-
-    private String accessToken(String email) {
-        return JsonPath.read(bodyOf(mvc.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email": "%s", "password": "%s"}
-                        """.formatted(email, PASSWORD))
-                .exchange()), "$.accessToken");
-    }
 
     private static String bodyOf(MvcTestResult result) {
         return new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);

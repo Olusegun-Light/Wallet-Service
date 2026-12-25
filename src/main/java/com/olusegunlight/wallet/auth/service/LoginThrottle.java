@@ -49,7 +49,8 @@ public class LoginThrottle {
 
     public void recordFailure(String email) {
         try {
-            redis.execute(INCREMENT_WITH_EXPIRY, List.of(keyFor(email)), String.valueOf(properties.window().toMillis()));
+            redis.execute(INCREMENT_WITH_EXPIRY, List.of(keyFor(email)),
+                    String.valueOf(properties.window().toMillis()));
         } catch (DataAccessException ex) {
             log.warn("Could not record a failed login: {}", ex.getMessage());
         }

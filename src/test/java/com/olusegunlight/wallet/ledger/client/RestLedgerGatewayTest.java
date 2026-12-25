@@ -147,7 +147,8 @@ class RestLedgerGatewayTest {
                 .andRespond(withStatus(HttpStatus.UNPROCESSABLE_CONTENT)
                         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                         .body("""
-                                {"status": 422, "title": "Insufficient funds", "detail": "Insufficient funds in wallet:a",
+                                {"status": 422, "title": "Insufficient funds",
+                                 "detail": "Insufficient funds in wallet:a",
                                  "code": "INSUFFICIENT_FUNDS"}
                                 """));
 

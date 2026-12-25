@@ -22,7 +22,8 @@ public class LimitsService {
     private final LimitsProperties limits;
     private final Clock clock;
 
-    public LimitsService(UserAccountRepository users, TransferRepository transfers, LimitsProperties limits, Clock clock) {
+    public LimitsService(UserAccountRepository users, TransferRepository transfers,
+                         LimitsProperties limits, Clock clock) {
         this.users = users;
         this.transfers = transfers;
         this.limits = limits;
@@ -30,7 +31,8 @@ public class LimitsService {
     }
 
     public LimitsResponse limitsOf(String email) {
-        UserAccount user = users.findByEmail(email).orElseThrow(() -> new UsernameNotFoundException("No user found with that email"));
+        UserAccount user = users.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("No user found with that email"));
         TierLimits tierLimits = limits.forTier(user.getKycTier());
         BigDecimal sentToday = transfers.sumSentSince(user.getId(), BusinessDay.startOf(Instant.now(clock)));
         BigDecimal remaining = tierLimits.daily().subtract(sentToday).max(BigDecimal.ZERO);

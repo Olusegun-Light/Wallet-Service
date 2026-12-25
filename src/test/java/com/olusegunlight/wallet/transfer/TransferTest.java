@@ -145,7 +145,8 @@ class TransferTest {
 
     @Test
     void aCustomerWithNoTransfersGetsAnEmptyList() {
-        assertThat(mvc.get().uri("/api/v1/transfers").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(customer())))
+        assertThat(mvc.get().uri("/api/v1/transfers")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken(customer())))
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.length()", v -> v.assertThat().isEqualTo(0));
